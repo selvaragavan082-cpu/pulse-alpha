@@ -1,0 +1,271 @@
+/* =========================================================
+   PULSEALPHA — DISTINCT DAYLIGHT UI FOR LIGHT MODE ONLY
+   ========================================================= */
+
+[data-theme="light"] body {
+  background: linear-gradient(180deg, #dde6f2 0%, #e9eff6 45%, #e2e8f0 100%);
+  color: #0f172a;
+}
+
+/* Top Brand Header Bar in Light Mode */
+[data-theme="light"] .home-topbar {
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 16px;
+  padding: 14px 18px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+}
+
+[data-theme="light"] .brand-title {
+  color: #0369a1;
+}
+
+[data-theme="light"] .brand-subtitle {
+  color: #475569;
+  font-weight: 500;
+}
+
+/* Navigation Bar Pills */
+[data-theme="light"] .quick-nav {
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  border-radius: 14px;
+  padding: 8px;
+  box-shadow: 0 3px 12px rgba(15, 23, 42, 0.05);
+}
+
+[data-theme="light"] .quick-nav-item {
+  background-color: #f1f5f9;
+  color: #1e293b;
+  border: 1px solid #e2e8f0;
+  font-weight: 700;
+}
+
+[data-theme="light"] .quick-nav-item:hover {
+  background-color: #e0f2fe;
+  color: #0369a1;
+  border-color: #7dd3fc;
+}
+
+[data-theme="light"] .quick-nav-item.active {
+  background-color: #0369a1;
+  color: #ffffff;
+  border-color: #0369a1;
+  box-shadow: 0 3px 10px rgba(3, 105, 161, 0.28);
+}
+
+/* Signal Lights Guide Strip */
+[data-theme="light"] .short-light-guide {
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
+}
+
+[data-theme="light"] .short-light-item {
+  background-color: #f8fafc;
+  border: 1px solid #cbd5e1;
+}
+
+[data-theme="light"] .short-light-text {
+  color: #0f172a;
+  font-weight: 700;
+}
+
+/* Smart Calendar Daylight Redesign */
+[data-theme="light"] .calendar-card {
+  background-color: #ffffff;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.07);
+}
+
+[data-theme="light"] .calendar-dropdown-label {
+  color: #334155;
+}
+
+[data-theme="light"] .calendar-select-box {
+  background-color: #f8fafc;
+  color: #0f172a;
+  border: 1.5px solid #94a3b8;
+}
+
+[data-theme="light"] .calendar-select-box option {
+  background-color: #ffffff;
+  color: #0f172a;
+}
+
+[data-theme="light"] .calendar-month-title {
+  color: #0f172a;
+}
+
+[data-theme="light"] .calendar-nav-btn {
+  background-color: #f1f5f9;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+}
+
+[data-theme="light"] .calendar-nav-btn:hover {
+  background-color: #e0f2fe;
+  color: #0369a1;
+  border-color: #0369a1;
+}
+
+[data-theme="light"] .weekday-label {
+  color: #0369a1;
+  font-weight: 700;
+}
+
+[data-theme="light"] .calendar-day {
+  background-color: #f8fafc;
+  color: #0f172a;
+  border: 1px solid #e2e8f0;
+  font-weight: 700;
+}
+
+[data-theme="light"] .calendar-day:hover {
+  background-color: #e0f2fe;
+  border-color: #0284c7;
+}
+
+[data-theme="light"] .calendar-day.today {
+  background-color: #e0f2fe;
+  border: 2px solid #0369a1;
+  color: #0369a1;
+  font-weight: 800;
+}
+
+/* Module Cards, List Cards & Auth Cards */
+[data-theme="light"] .module-card,
+[data-theme="light"] .doc-card,
+[data-theme="light"] .imp-card,
+[data-theme="light"] .health-card,
+[data-theme="light"] .career-card,
+[data-theme="light"] .todo-card,
+[data-theme="light"] .sleep-card,
+[data-theme="light"] .auth-card,
+[data-theme="light"] .lang-card,
+[data-theme="light"] .day-event-card {
+  background-color: #ffffff;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.06);
+}
+
+[data-theme="light"] .module-card {
+  border-top: 3px solid #0369a1;
+}
+
+[data-theme="light"] .module-card:hover {
+  background-color: #f0f9ff;
+  border-color: #0369a1;
+  box-shadow: 0 8px 20px rgba(3, 105, 161, 0.14);
+}
+
+[data-theme="light"] .module-title,
+[data-theme="light"] .doc-title,
+[data-theme="light"] .imp-title,
+[data-theme="light"] .health-issue,
+[data-theme="light"] .career-title,
+[data-theme="light"] .todo-title,
+[data-theme="light"] .auth-title,
+[data-theme="light"] .lang-title,
+[data-theme="light"] .day-event-title {
+  color: #0f172a;
+}
+
+[data-theme="light"] .module-sub,
+[data-theme="light"] .doc-expiry,
+[data-theme="light"] .imp-date,
+[data-theme="light"] .imp-notes,
+[data-theme="light"] .health-diet,
+[data-theme="light"] .career-target,
+[data-theme="light"] .todo-due,
+[data-theme="light"] .auth-sub,
+[data-theme="light"] .lang-sub,
+[data-theme="light"] .lang-desc,
+[data-theme="light"] .day-event-detail {
+  color: #475569;
+}
+
+/* Language Picker Option Cards */
+[data-theme="light"] .lang-option-btn {
+  background-color: #f8fafc;
+  color: #0f172a;
+  border: 1.5px solid #cbd5e1;
+}
+
+[data-theme="light"] .lang-option-btn:hover {
+  background-color: #e0f2fe;
+  border-color: #0369a1;
+}
+
+[data-theme="light"] .lang-option-btn.selected {
+  background-color: #e0f2fe;
+  border-color: #0369a1;
+}
+
+[data-theme="light"] .lang-check {
+  background-color: #0369a1;
+  color: #ffffff;
+}
+
+/* Auth Links & Guest Button */
+[data-theme="light"] .auth-link {
+  color: #0369a1;
+  font-weight: 700;
+}
+
+[data-theme="light"] .auth-guest-btn {
+  background-color: #f1f5f9;
+  color: #1e293b;
+  border: 1px solid #cbd5e1;
+}
+
+/* Health Banner, Career Step Buttons & Sleep Switch */
+[data-theme="light"] .health-banner {
+  background-color: #ecfdf5;
+  border: 1px solid #6ee7b7;
+  color: #065f46;
+}
+
+[data-theme="light"] .step-btn {
+  background-color: #f1f5f9;
+  color: #0f172a;
+  border: 1px solid #cbd5e1;
+  font-weight: 700;
+}
+
+[data-theme="light"] .step-btn:hover {
+  background-color: #0369a1;
+  color: #ffffff;
+}
+
+[data-theme="light"] .progress-track {
+  background-color: #e2e8f0;
+}
+
+[data-theme="light"] .catchup-box {
+  background-color: #f0f9ff;
+  color: #0369a1;
+  border: 1px solid #bae6fd;
+}
+
+[data-theme="light"] .sleep-switch {
+  background-color: #cbd5e1;
+}
+
+[data-theme="light"] .sleep-switch.active {
+  background-color: #0369a1;
+}
+
+/* Secondary Buttons & Modals */
+[data-theme="light"] .btn-secondary {
+  background-color: #f8fafc;
+  color: #0f172a;
+  border: 1.5px solid #cbd5e1;
+}
+
+[data-theme="light"] .btn-secondary:hover {
+  background-color: #e0f2fe;
+  color: #0369a1;
+  border-color: #0369a1;
+}

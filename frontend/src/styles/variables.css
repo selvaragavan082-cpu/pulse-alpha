@@ -1,0 +1,57 @@
+:root,
+[data-theme="dark"] {
+  --bg-main: #0b0d12;
+  --bg-surface: #131722;
+  --bg-card: #1a202e;
+  --bg-hover: #22293a;
+  --border-color: #2a3346;
+
+  --text-platinum: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+
+  --accent-primary: #38bdf8;
+  --accent-strong: #0284c7;
+  --accent-glow: rgba(56, 189, 248, 0.22);
+  --btn-primary-text: #0b0d12;
+
+  --light-green: #22c55e;
+  --light-yellow: #facc15;
+  --light-red: #ef4444;
+  --light-grey: #6b7280;
+
+  --card-shadow: none;
+  --radius-sm: 8px;
+  --radius-md: 12px;
+  --radius-lg: 16px;
+  --transition: all 0.22s ease;
+}
+
+[data-theme="light"] {
+  /* Glare-free soft daylight canvas & elevated surfaces */
+  --bg-main: #e6ecf3;
+  --bg-surface: #ffffff;
+  --bg-card: #f3f6fa;
+  --bg-hover: #e2e8f0;
+  --border-color: #cbd5e1;
+
+  /* High-contrast deep ink fonts for 100% readability */
+  --text-platinum: #0f172a;
+  --text-secondary: #1e293b;
+  --text-muted: #475569;
+
+  /* Rich Royal Ocean Blue Accent */
+  --accent-primary: #0369a1;
+  --accent-strong: #075985;
+  --accent-glow: rgba(3, 105, 161, 0.18);
+  --btn-primary-text: #ffffff;
+
+  /* High-contrast daylight signal colors */
+  --light-green: #15803d;
+  --light-yellow: #b45309;
+  --light-red: #b91c1c;
+  --light-grey: #475569;
+
+  /* Soft elevation shadow for distinct Light Mode feel */
+  --card-shadow: 0 4px 16px rgba(15, 23, 42, 0.06);
+}

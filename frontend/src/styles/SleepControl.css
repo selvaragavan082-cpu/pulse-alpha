@@ -1,0 +1,98 @@
+.sleep-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 18px;
+  margin-bottom: 16px;
+}
+
+.sleep-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.sleep-label {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-muted);
+  margin-bottom: 6px;
+}
+
+.sleep-switch {
+  width: 48px;
+  height: 26px;
+  border-radius: 99px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  position: relative;
+  cursor: pointer;
+  transition: var(--transition);
+  flex-shrink: 0;
+}
+
+.sleep-switch.active {
+  background-color: var(--accent-primary);
+  border-color: var(--accent-primary);
+}
+
+.sleep-switch-knob {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background-color: var(--text-platinum);
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  transition: var(--transition);
+}
+
+.sleep-switch.active .sleep-switch-knob {
+  left: 24px;
+  background-color: #0b0d12;
+}
+
+/* Fullscreen Pitch-Black Sleep Lock Overlay */
+.sleep-blackout {
+  position: fixed;
+  inset: 0;
+  background-color: #000000;
+  z-index: 9999;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+}
+
+.sleep-blackout-title {
+  font-size: 26px;
+  font-weight: 800;
+  color: var(--text-platinum);
+  margin-top: 16px;
+}
+
+.sleep-blackout-sub {
+  font-size: 14px;
+  color: var(--text-muted);
+  margin-top: 8px;
+}
+
+.sleep-unlock-btn {
+  margin-top: 44px;
+  background: transparent;
+  color: var(--text-muted);
+  border: 1px solid var(--border-color);
+  padding: 10px 18px;
+  border-radius: var(--radius-sm);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.sleep-unlock-btn:hover {
+  color: var(--text-platinum);
+  border-color: var(--text-platinum);
+}

@@ -1,0 +1,93 @@
+.health-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  background-color: var(--bg-surface);
+  border: 1px solid var(--light-green);
+  border-radius: var(--radius-md);
+  padding: 14px 16px;
+  margin-bottom: 18px;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.health-banner:hover {
+  background-color: var(--bg-hover);
+}
+
+.health-banner-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.health-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.health-card {
+  background-color: var(--bg-surface);
+  border: 1px solid var(--border-color);
+  border-radius: var(--radius-md);
+  padding: 16px;
+}
+
+.health-date {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+}
+
+.health-issue {
+  font-size: 16px;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+
+.health-diet {
+  font-size: 13px;
+  color: var(--light-green);
+  margin-bottom: 4px;
+}
+
+.health-water {
+  font-size: 13px;
+  color: var(--accent-primary);
+}
+
+.health-audio {
+  width: 100%;
+  height: 36px;
+  margin-top: 12px;
+}
+
+.mic-record-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background-color: var(--bg-card);
+  border: 1px solid var(--accent-primary);
+  color: var(--text-platinum);
+  padding: 12px;
+  border-radius: var(--radius-sm);
+  font-weight: 600;
+  font-size: 14px;
+  margin-bottom: 12px;
+  cursor: pointer;
+}
+
+.mic-record-btn.recording {
+  border-color: var(--light-red);
+  color: var(--light-red);
+}
+
+.health-empty {
+  text-align: center;
+  padding: 56px 16px;
+  color: var(--text-muted);
+}
