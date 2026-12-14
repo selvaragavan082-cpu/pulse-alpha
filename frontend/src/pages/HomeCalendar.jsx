@@ -180,8 +180,16 @@ export default function HomeCalendar({ onNavigate }) {
         ))}
       </div>
 
-      {/* Calendar with Month & Year Dropdowns */}
-      <SmartCalendar dateMarkers={dateMarkers} onSelectDate={(dateKey) => setSelectedDate(dateKey)} />
+      {/* Calendar with Month, Year & Module Search Dropdowns */}
+      <SmartCalendar
+        dateMarkers={dateMarkers}
+        tasks={todos}
+        documents={documents}
+        importantDates={importantDates}
+        careerGoals={careerGoals}
+        healthLogs={healthLogs}
+        onSelectDate={(dateKey) => setSelectedDate(dateKey)}
+      />
 
       <h2 className="modules-heading">{t('lifeModules')}</h2>
       <div className="modules-grid">
