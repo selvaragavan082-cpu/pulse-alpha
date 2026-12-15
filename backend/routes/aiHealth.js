@@ -3,11 +3,39 @@ const express = require('express');
 const router = express.Router();
 
 const PREFERRED_MODELS = [
-  'gemini-3.8-flash',
-  'gemini-3-flash-preview',
   'gemini-2.5-flash',
+  'gemini-3-flash-preview',
   'gemini-2.5-flash-lite',
 ];
+
+const HEALTH_RESPONSE_SCHEMA = {
+  type: 'OBJECT',
+  properties: {
+    dietPlan: { type: 'STRING' },
+    waterTarget: { type: 'STRING' },
+    careTips: {
+      type: 'ARRAY',
+      items: { type: 'STRING' },
+    },
+    avoidTips: {
+      type: 'ARRAY',
+      items: { type: 'STRING' },
+    },
+    reminders: {
+      type: 'ARRAY',
+      items: {
+        type: 'OBJECT',
+        properties: {
+          time: { type: 'STRING' },
+          title: { type: 'STRING' },
+          category: { type: 'STRING' },
+        },
+        required: ['time', 'title'],
+      },
+    },
+  },
+  required: ['dietPlan', 'waterTarget', 'careTips', 'avoidTips', 'reminders'],
+};
 
 async function discoverFlashModel(apiKey) {
   try {
@@ -43,10 +71,22 @@ async function discoverFlashModel(apiKey) {
   return null;
 }
 
-async function generateWithModel(apiKey, modelName, promptText, expectJson) {
+async function generateWithModel(apiKey, modelName, promptText, expectJson, useSchema = true) {
   const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(
     apiKey
   )}`;
+
+  const generationConfig = {
+    temperature: 0.4,
+    maxOutputTokens: 4096,
+  };
+
+  if (expectJson) {
+    generationConfig.responseMimeType = 'application/json';
+    if (useSchema) {
+      generationConfig.responseSchema = HEALTH_RESPONSE_SCHEMA;
+    }
+  }
 
   const body = {
     contents: [
@@ -55,11 +95,7 @@ async function generateWithModel(apiKey, modelName, promptText, expectJson) {
         parts: [{ text: promptText }],
       },
     ],
-    generationConfig: {
-      temperature: 0.5,
-      maxOutputTokens: 900,
-      ...(expectJson ? { responseMimeType: 'application/json' } : {}),
-    },
+    generationConfig,
   };
 
   const response = await fetch(endpoint, {
@@ -97,16 +133,24 @@ async function callGeminiAPI(promptText, expectJson = false) {
 
   for (const model of PREFERRED_MODELS) {
     try {
-      return await generateWithModel(apiKey, model, promptText, expectJson);
+      return await generateWithModel(apiKey, model, promptText, expectJson, true);
     } catch (err) {
       lastError = err;
+      // Retry same model without strict schema if schema caused rejection
+      if (expectJson) {
+        try {
+          return await generateWithModel(apiKey, model, promptText, expectJson, false);
+        } catch (retryErr) {
+          lastError = retryErr;
+        }
+      }
     }
   }
 
   const discovered = await discoverFlashModel(apiKey);
   if (discovered && !PREFERRED_MODELS.includes(discovered)) {
     try {
-      return await generateWithModel(apiKey, discovered, promptText, expectJson);
+      return await generateWithModel(apiKey, discovered, promptText, expectJson, false);
     } catch (err) {
       lastError = err;
     }
@@ -116,7 +160,7 @@ async function callGeminiAPI(promptText, expectJson = false) {
 }
 
 function safeParseJson(rawText) {
-  const cleaned = rawText
+  const cleaned = String(rawText || '')
     .replace(/^```json\s*/i, '')
     .replace(/^```\s*/i, '')
     .replace(/```\s*$/i, '')
@@ -125,15 +169,23 @@ function safeParseJson(rawText) {
   try {
     return JSON.parse(cleaned);
   } catch {
-    const match = cleaned.match(/\{[\s\S]*\}/);
-    if (match) {
-      return JSON.parse(match[0]);
+    const startIdx = cleaned.indexOf('{');
+    const endIdx = cleaned.lastIndexOf('}');
+    if (startIdx !== -1 && endIdx > startIdx) {
+      const sliced = cleaned.slice(startIdx, endIdx + 1);
+      try {
+        return JSON.parse(sliced);
+      } catch {
+        // Attempt cleanup of trailing commas
+        const noTrailingCommas = sliced.replace(/,\s*([}\]])/g, '$1');
+        return JSON.parse(noTrailingCommas);
+      }
     }
-    throw new Error('AI returned an unexpected format. Please try again.');
+    throw new Error('AI response could not be parsed. Please tap Ask AI once more.');
   }
 }
 
-// 1. AI Diet Plan, Hydration, Tanglish Support & Auto-Timers
+// 1. AI Diet Plan, Hydration, Tamil/Tanglish Support & Auto-Alarms
 router.post('/suggest', async (req, res) => {
   try {
     const {
@@ -149,32 +201,23 @@ router.post('/suggest', async (req, res) => {
     }
 
     const prompt = `You are a friendly, practical South Indian / Indian daily wellness assistant inside a personal planner app.
-User's input (may be in Tanglish — Tamil words written in English letters like "tired ah iruku", "thalai vali", "thookam varala", OR Tamil script, OR English): "${cleanIssue}"
+User's input: "${cleanIssue}"
 Current local time of user (24-hour HH:MM): "${currentTime}"
 ${currentDiet ? `User's existing diet note: "${currentDiet}"` : ''}
 
-Language Matching Rule:
-- Detect the user's input style!
-- If the user wrote in Tanglish (Tamil in English script), reply in warm, natural Tanglish (e.g., "Kalaila warm water kudichitu light ah idli saptunga").
-- If the user wrote in Tamil script (or app language is "${language}" === "ta" without Tanglish), reply in natural Tamil script.
-- If the user wrote in English, reply in clear, friendly English.
+Language Rule:
+- Detect the user's input script and language!
+- If the user wrote/spoke in Tamil script (e.g., "வயிறு வலிக்குது"), reply in clear, natural Tamil script.
+- If the user wrote/spoke in Tanglish (Tamil in English letters like "vayiru valikuthu", "tired ah iruku"), reply in natural Tanglish.
+- Otherwise reply in clear, simple English (or "${language}").
 
-Safety & Content Rules:
+Content Rules:
 - Do NOT prescribe medicines, tablets, or medical diagnoses.
-- Focus on home-cooked Indian/South Indian food, hydration, eye/body rest, and sleep habits.
-- Generate 3 to 4 practical timed reminders ("reminders") scheduled AFTER the user's current time "${currentTime}" today (using 24-hour "HH:MM" format, e.g., "16:30", "19:00", "21:30"). If currentTime is late night (after 21:30), schedule from morning "07:30" onwards.
+- Focus on gentle home-cooked South Indian food, hydration, and rest.
+- Keep every string concise (1-2 short sentences max) so JSON stays compact.
+- Generate 3 timed reminders ("reminders") scheduled AFTER "${currentTime}" today in 24-hour "HH:MM" format (e.g., "17:00", "20:00", "21:30"). If currentTime is after 21:30, schedule from "07:30" onwards.
 
-Return ONLY valid JSON matching this exact schema:
-{
-  "dietPlan": "Concise meal & hydration plan in 2-3 short lines",
-  "waterTarget": "Numeric string in liters like 2.5 or 3.0",
-  "careTips": ["Short tip 1", "Short tip 2", "Short tip 3"],
-  "avoidTips": ["Thing to avoid 1", "Thing to avoid 2"],
-  "reminders": [
-    { "time": "16:30", "title": "Drink 1 glass water & rest eyes for 10 mins", "category": "water" },
-    { "time": "20:00", "title": "Light dinner (Idli / Chapati + veggies)", "category": "meal" }
-  ]
-}`;
+Return ONLY valid JSON with keys: dietPlan, waterTarget, careTips (array of 3 strings), avoidTips (array of 2 strings), reminders (array of {time, title, category}).`;
 
     const rawText = await callGeminiAPI(prompt, true);
     const parsed = safeParseJson(rawText);
@@ -182,7 +225,7 @@ Return ONLY valid JSON matching this exact schema:
     const normalizedReminders = Array.isArray(parsed.reminders)
       ? parsed.reminders
           .filter((r) => r && r.time && r.title)
-          .slice(0, 5)
+          .slice(0, 4)
           .map((r, idx) => {
             const cleanTime = String(r.time).trim().slice(0, 5);
             return {

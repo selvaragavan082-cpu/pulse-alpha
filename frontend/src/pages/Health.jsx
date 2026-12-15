@@ -55,7 +55,6 @@ const HEALTH_TEXT = {
     notifTurnOn: 'Turn ON Notifications',
     notifBlocked: 'Notifications Blocked',
     testAlarmBtn: 'Test Alarm Screen',
-    alarmWhatLabel: 'What to Eat / Drink / Do (Type or Speak)',
     alarmWhatPlaceholder: 'e.g., Idli & Sambar sapdanum, Drink 1 glass warm water...',
     alarmDateLabel: 'Date / Day',
     alarmHourLabel: 'Hour',
@@ -64,7 +63,6 @@ const HEALTH_TEXT = {
     addAlarmBtn: 'Set Alarm',
     noAlarmsMsg: 'No alarms set yet. Set one above or click Ask AI to auto-schedule!',
     alarmRingingBadge: 'ALARM RINGING NOW',
-    alarmTimeNowLabel: 'Current Time',
     alarmEatPrompt: 'இப்போ இந்த டைம் ஆகுது — நீங்க இதை சாப்பிடணும் / செய்யணும்:',
     stopAlarmBtn: 'Stop Alarm',
     snoozeAlarmBtn: 'Snooze 5 Mins',
@@ -102,7 +100,6 @@ const HEALTH_TEXT = {
     notifTurnOn: 'Turn ON Notifications',
     notifBlocked: 'Notifications Blocked',
     testAlarmBtn: 'Test Alarm',
-    alarmWhatLabel: 'என்ன சாப்பிடணும் / குடிக்கணும் (டைப் அல்லது மைக்)',
     alarmWhatPlaceholder: 'உதா: காலை டிபன் இட்லி சாப்பிடணும், வெந்நீர் குடிக்கணும்...',
     alarmDateLabel: 'தேதி / நாள்',
     alarmHourLabel: 'மணி (Hour)',
@@ -111,7 +108,6 @@ const HEALTH_TEXT = {
     addAlarmBtn: 'அலாரம் செட் செய்',
     noAlarmsMsg: 'இன்னும் அலாரம் எதுவும் செட் பண்ணல. மேல செட் பண்ணுங்க அல்லது Ask AI அழுத்துங்க!',
     alarmRingingBadge: 'அலாரம் அடிக்கிறது!',
-    alarmTimeNowLabel: 'இப்போது நேரம்',
     alarmEatPrompt: 'இப்போ இந்த டைம் ஆகுது — நீங்க இதை சாப்பிடணும்:',
     stopAlarmBtn: 'அலாரம் நிறுத்து (Stop)',
     snoozeAlarmBtn: '5 நிமிடம் கழித்து (Snooze)',
@@ -149,7 +145,6 @@ const HEALTH_TEXT = {
     notifTurnOn: 'Turn ON Notifications',
     notifBlocked: 'Notifications Blocked',
     testAlarmBtn: 'Test Alarm',
-    alarmWhatLabel: 'क्या खाना / पीना है (लिखें या माइक दबाएं)',
     alarmWhatPlaceholder: 'जैसे: नाश्ते में इडली खाएं, गर्म पानी पिएं...',
     alarmDateLabel: 'तारीख / दिन',
     alarmHourLabel: 'घंटा (Hour)',
@@ -158,7 +153,6 @@ const HEALTH_TEXT = {
     addAlarmBtn: 'अलार्म सेट करें',
     noAlarmsMsg: 'अभी कोई अलार्म सेट नहीं है। ऊपर सेट करें या Ask AI दबाएं!',
     alarmRingingBadge: 'अलार्म बज रहा है!',
-    alarmTimeNowLabel: 'अभी का समय',
     alarmEatPrompt: 'अभी यह समय हो गया है — आपको यह खाना / करना है:',
     stopAlarmBtn: 'अलार्म बंद करें (Stop)',
     snoozeAlarmBtn: '5 मिनट बाद (Snooze)',
@@ -237,7 +231,6 @@ function getCurrentClockParts() {
   };
 }
 
-// Plays one burst of an unmistakable alarm ringtone
 function playAlarmRingBurst() {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -271,9 +264,7 @@ function speakAlarmAnnouncement(timeStr, message) {
   try {
     if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
     window.speechSynthesis.cancel();
-    const utter = new SpeechSynthesisUtterance(
-      `Time is ${timeStr}. ${message}`
-    );
+    const utter = new SpeechSynthesisUtterance(`Time is ${timeStr}. ${message}`);
     utter.rate = 0.95;
     window.speechSynthesis.speak(utter);
   } catch {
@@ -313,24 +304,20 @@ export default function Health({ onBack }) {
   const activeLang = language || preferredLang || 'en';
   const copy = HEALTH_TEXT[activeLang] || HEALTH_TEXT.en;
 
-  // Health Log Form States
   const [date, setDate] = useState(() => safeTodayKey());
   const [issueText, setIssueText] = useState('');
   const [dietPlan, setDietPlan] = useState('');
   const [waterTarget, setWaterTarget] = useState('2.5');
   const [saving, setSaving] = useState(false);
 
-  // Voice Mic States ('issue' | 'alarm' | null)
   const [listeningTarget, setListeningTarget] = useState(null);
   const [micLang, setMicLang] = useState('en-IN');
   const recognitionRef = useRef(null);
 
-  // AI States
   const [aiLoading, setAiLoading] = useState(false);
   const [aiError, setAiError] = useState('');
   const [aiGuide, setAiGuide] = useState(null);
 
-  // Custom Alarm Setter States (Date + Hour + Minute + AM/PM + What to Eat)
   const defaultNextMin = useMemo(() => {
     const d = new Date(Date.now() + 2 * 60 * 1000);
     return from24Hour(
@@ -344,7 +331,6 @@ export default function Health({ onBack }) {
   const [alarmAmPm, setAlarmAmPm] = useState(defaultNextMin.ampm);
   const [alarmMessage, setAlarmMessage] = useState('');
 
-  // Saved Alarms List
   const [alarms, setAlarms] = useState(() => {
     try {
       const saved = localStorage.getItem(ALARMS_STORAGE_KEY);
@@ -354,7 +340,6 @@ export default function Health({ onBack }) {
     }
   });
 
-  // Active Ringing Alarm Modal State
   const [ringingAlarm, setRingingAlarm] = useState(null);
   const [liveClock, setLiveClock] = useState(() => getCurrentClockParts());
 
@@ -364,11 +349,9 @@ export default function Health({ onBack }) {
       : 'default'
   );
 
-  // Weekly Summary States
   const [weeklyLoading, setWeeklyLoading] = useState(false);
   const [weeklySummary, setWeeklySummary] = useState('');
 
-  // Persist alarms to localStorage
   useEffect(() => {
     try {
       localStorage.setItem(ALARMS_STORAGE_KEY, JSON.stringify(alarms));
@@ -377,7 +360,6 @@ export default function Health({ onBack }) {
     }
   }, [alarms]);
 
-  // Continuous Alarm Ringtone Loop while ringingAlarm modal is open
   useEffect(() => {
     if (!ringingAlarm) return undefined;
     playAlarmRingBurst();
@@ -395,7 +377,6 @@ export default function Health({ onBack }) {
     };
   }, [ringingAlarm]);
 
-  // Live 1-second Clock & Alarm Trigger Engine
   useEffect(() => {
     const tick = () => {
       const nowParts = getCurrentClockParts();
@@ -417,7 +398,7 @@ export default function Health({ onBack }) {
             changed = true;
             const displayTime = `${al.hour}:${al.minute} ${al.ampm}`;
             sendSystemAlarmNotification(
-              `⏰ PulseAlpha Alarm (${displayTime})`,
+              `PulseAlpha Alarm (${displayTime})`,
               al.title
             );
             setRingingAlarm({
@@ -455,13 +436,12 @@ export default function Health({ onBack }) {
     setNotifPermission(perm);
     if (perm === 'granted') {
       sendSystemAlarmNotification(
-        'PulseAlpha Alarm Notifications ON 🔔',
+        'PulseAlpha Alarm Notifications ON',
         'Your meal & medicine alarms will ring and notify you right on time!'
       );
     }
   };
 
-  // Start / Stop Voice Mic for either 'issue' or 'alarm'
   const startVoiceMic = (target) => {
     const SpeechRecognition =
       window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -571,7 +551,6 @@ export default function Health({ onBack }) {
         avoidTips: data.avoidTips || [],
       });
 
-      // Convert AI reminders into Date + Hour + Minute + AM/PM alarms
       if (Array.isArray(data.reminders) && data.reminders.length > 0) {
         const aiAlarms = data.reminders.map((rem, idx) => {
           const { hour, minute, ampm } = from24Hour(rem.time);
@@ -750,8 +729,9 @@ export default function Health({ onBack }) {
           opacity: 0.78;
         }
 
-        /* Form Card */
-        .health-form-card {
+        .health-form-card,
+        .health-alarm-card,
+        .health-weekly-card {
           padding: 16px;
           border-radius: 16px;
           border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.28));
@@ -772,6 +752,10 @@ export default function Health({ onBack }) {
           display: flex;
           flex-direction: column;
           gap: 5px;
+        }
+
+        .health-water-field {
+          min-width: 160px;
         }
 
         .health-label {
@@ -803,7 +787,7 @@ export default function Health({ onBack }) {
         .health-input:focus,
         .health-textarea:focus,
         .health-select:focus {
-          border-color: #10b981;
+          border-color: var(--accent-primary, #3b82f6);
         }
 
         .health-issue-row {
@@ -841,7 +825,7 @@ export default function Health({ onBack }) {
           gap: 5px;
           padding: 10px 13px;
           border-radius: 11px;
-          border: 1px solid rgba(59, 130, 246, 0.55);
+          border: 1px solid rgba(59, 130, 246, 0.5);
           background: rgba(59, 130, 246, 0.16);
           color: #3b82f6;
           font-size: 13px;
@@ -884,12 +868,18 @@ export default function Health({ onBack }) {
           cursor: not-allowed;
         }
 
-        /* AI Guidance Box */
+        .health-error-text {
+          margin: 0;
+          font-size: 12.5px;
+          color: #ef4444;
+          font-weight: 600;
+        }
+
         .health-ai-box {
           padding: 14px;
           border-radius: 14px;
-          border: 1px solid rgba(168, 85, 247, 0.45);
-          background: rgba(168, 85, 247, 0.08);
+          border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.3));
+          background: var(--bg-secondary, rgba(148, 163, 184, 0.08));
           display: flex;
           flex-direction: column;
           gap: 10px;
@@ -899,7 +889,7 @@ export default function Health({ onBack }) {
           margin: 0;
           font-size: 13.5px;
           font-weight: 800;
-          color: #a855f7;
+          color: #3b82f6;
           display: flex;
           align-items: center;
           gap: 6px;
@@ -914,14 +904,28 @@ export default function Health({ onBack }) {
         .health-ai-subcard {
           padding: 10px 12px;
           border-radius: 10px;
-          background: rgba(148, 163, 184, 0.1);
-          border: 1px solid rgba(148, 163, 184, 0.22);
+          background: var(--bg-card, rgba(255, 255, 255, 0.04));
+          border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.22));
         }
 
-        .health-ai-subcard h4 {
+        .health-ai-do-heading {
           margin: 0 0 6px 0;
           font-size: 12px;
           font-weight: 700;
+          color: #16a34a;
+          display: flex;
+          align-items: center;
+          gap: 5px;
+        }
+
+        .health-ai-avoid-heading {
+          margin: 0 0 6px 0;
+          font-size: 12px;
+          font-weight: 700;
+          color: #dc2626;
+          display: flex;
+          align-items: center;
+          gap: 5px;
         }
 
         .health-ai-subcard ul {
@@ -966,20 +970,6 @@ export default function Health({ onBack }) {
           cursor: not-allowed;
         }
 
-        /* =========================================================
-           Dedicated Meal & Health Alarm Setter Card
-           ========================================================= */
-        .health-alarm-card {
-          padding: 16px;
-          border-radius: 16px;
-          border: 1.5px solid rgba(245, 158, 11, 0.45);
-          background: rgba(245, 158, 11, 0.07);
-          margin-bottom: 18px;
-          display: flex;
-          flex-direction: column;
-          gap: 14px;
-        }
-
         .health-alarm-header {
           display: flex;
           align-items: center;
@@ -988,16 +978,38 @@ export default function Health({ onBack }) {
           flex-wrap: wrap;
         }
 
+        .health-section-title-row {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+
+        .health-section-title {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          font-weight: 800;
+          font-size: 15px;
+        }
+
+        .health-section-sub {
+          margin: 3px 0 0 0;
+          font-size: 12.5px;
+          opacity: 0.78;
+        }
+
         .health-live-clock-pill {
           display: inline-flex;
           align-items: center;
           gap: 6px;
           padding: 5px 11px;
           border-radius: 999px;
-          background: rgba(245, 158, 11, 0.18);
-          border: 1px solid rgba(245, 158, 11, 0.45);
+          background: var(--bg-secondary, rgba(148, 163, 184, 0.14));
+          border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.32));
+          color: var(--text-primary, inherit);
           font-size: 12.5px;
-          font-weight: 800;
+          font-weight: 700;
         }
 
         .health-notif-actions {
@@ -1014,10 +1026,10 @@ export default function Health({ onBack }) {
           padding: 8px 14px;
           border-radius: 10px;
           border: none;
-          background: #f59e0b;
-          color: #0f172a;
+          background: var(--accent-primary, #2563eb);
+          color: #ffffff;
           font-size: 12.5px;
-          font-weight: 800;
+          font-weight: 700;
           cursor: pointer;
         }
 
@@ -1026,26 +1038,26 @@ export default function Health({ onBack }) {
           color: #ffffff;
         }
 
-        .health-test-btn {
+        .health-test-btn,
+        .health-weekly-btn {
           display: inline-flex;
           align-items: center;
-          gap: 5px;
-          padding: 8px 12px;
+          gap: 6px;
+          padding: 8px 14px;
           border-radius: 10px;
-          border: 1px solid rgba(245, 158, 11, 0.5);
-          background: rgba(245, 158, 11, 0.14);
-          color: inherit;
-          font-size: 12px;
+          border: 1px solid rgba(59, 130, 246, 0.5);
+          background: rgba(59, 130, 246, 0.16);
+          color: #3b82f6;
+          font-size: 12.5px;
           font-weight: 700;
           cursor: pointer;
         }
 
-        /* Manual Alarm Creator Grid: Date + Hour + Min + AM/PM */
         .alarm-setter-form {
           padding: 12px;
           border-radius: 12px;
-          border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.28));
-          background: var(--bg-card, rgba(255, 255, 255, 0.04));
+          border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.25));
+          background: var(--bg-secondary, rgba(148, 163, 184, 0.06));
           display: flex;
           flex-direction: column;
           gap: 10px;
@@ -1076,10 +1088,10 @@ export default function Health({ onBack }) {
           padding: 10px 16px;
           border-radius: 11px;
           border: none;
-          background: #f59e0b;
-          color: #0f172a;
+          background: var(--accent-primary, #2563eb);
+          color: #ffffff;
           font-size: 13.5px;
-          font-weight: 800;
+          font-weight: 700;
           cursor: pointer;
           white-space: nowrap;
         }
@@ -1089,7 +1101,12 @@ export default function Health({ onBack }) {
           cursor: not-allowed;
         }
 
-        /* Saved Alarms List */
+        .alarms-empty-msg {
+          margin: 0;
+          font-size: 13px;
+          opacity: 0.78;
+        }
+
         .alarms-list {
           display: flex;
           flex-direction: column;
@@ -1104,7 +1121,7 @@ export default function Health({ onBack }) {
           padding: 11px 14px;
           border-radius: 12px;
           border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.28));
-          background: var(--bg-card, rgba(255, 255, 255, 0.05));
+          background: var(--bg-secondary, rgba(148, 163, 184, 0.08));
           flex-wrap: wrap;
         }
 
@@ -1129,8 +1146,8 @@ export default function Health({ onBack }) {
 
         .alarm-big-time {
           font-size: 16px;
-          font-weight: 900;
-          color: #f59e0b;
+          font-weight: 800;
+          color: #3b82f6;
           letter-spacing: 0.3px;
         }
 
@@ -1140,6 +1157,22 @@ export default function Health({ onBack }) {
           padding: 2px 8px;
           border-radius: 999px;
           background: rgba(148, 163, 184, 0.18);
+        }
+
+        .alarm-source-chip-ai {
+          font-size: 11px;
+          font-weight: 700;
+          padding: 2px 8px;
+          border-radius: 999px;
+          background: rgba(168, 85, 247, 0.2);
+        }
+
+        .alarm-source-chip-manual {
+          font-size: 11px;
+          font-weight: 700;
+          padding: 2px 8px;
+          border-radius: 999px;
+          background: rgba(59, 130, 246, 0.18);
         }
 
         .alarm-food-text {
@@ -1153,14 +1186,20 @@ export default function Health({ onBack }) {
           gap: 10px;
         }
 
-        /* =========================================================
-           Full-Screen Alarm Ringing Interface Modal
-           ========================================================= */
+        .alarm-toggle-label {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          font-size: 12px;
+          font-weight: 800;
+          cursor: pointer;
+        }
+
         .alarm-ring-backdrop {
           position: fixed;
           inset: 0;
           z-index: 99999;
-          background: rgba(2, 6, 23, 0.88);
+          background: rgba(2, 6, 23, 0.86);
           backdrop-filter: blur(10px);
           -webkit-backdrop-filter: blur(10px);
           display: flex;
@@ -1172,12 +1211,12 @@ export default function Health({ onBack }) {
         .alarm-ring-modal {
           width: 100%;
           max-width: 440px;
-          border-radius: 24px;
+          border-radius: 22px;
           padding: 26px 22px;
-          background: linear-gradient(160deg, #1e1b4b 0%, #0f172a 60%, #1f122b 100%);
+          background: #0f172a;
           color: #f8fafc;
-          border: 2px solid #f59e0b;
-          box-shadow: 0 0 50px rgba(245, 158, 11, 0.45);
+          border: 1.5px solid #3b82f6;
+          box-shadow: 0 20px 50px rgba(37, 99, 235, 0.35);
           text-align: center;
           display: flex;
           flex-direction: column;
@@ -1186,11 +1225,11 @@ export default function Health({ onBack }) {
         }
 
         .alarm-ring-bell-circle {
-          width: 74px;
-          height: 74px;
+          width: 72px;
+          height: 72px;
           border-radius: 50%;
-          background: rgba(245, 158, 11, 0.2);
-          border: 2px solid #f59e0b;
+          background: rgba(59, 130, 246, 0.18);
+          border: 1.5px solid #3b82f6;
           display: flex;
           align-items: center;
           justify-content: center;
@@ -1203,19 +1242,19 @@ export default function Health({ onBack }) {
         }
 
         .alarm-ring-status {
-          font-size: 12px;
-          font-weight: 900;
-          letter-spacing: 1.2px;
+          font-size: 11.5px;
+          font-weight: 800;
+          letter-spacing: 1px;
           padding: 4px 12px;
           border-radius: 999px;
-          background: #ef4444;
+          background: #2563eb;
           color: #ffffff;
         }
 
         .alarm-ring-clock {
           font-size: 38px;
           font-weight: 900;
-          color: #fbbf24;
+          color: #60a5fa;
           line-height: 1.1;
           margin: 0;
         }
@@ -1230,15 +1269,15 @@ export default function Health({ onBack }) {
           width: 100%;
           padding: 16px 14px;
           border-radius: 16px;
-          background: rgba(255, 255, 255, 0.08);
-          border: 1px solid rgba(251, 191, 36, 0.4);
+          background: rgba(148, 163, 184, 0.1);
+          border: 1px solid rgba(148, 163, 184, 0.25);
           box-sizing: border-box;
         }
 
         .alarm-ring-prompt {
           font-size: 12.5px;
           font-weight: 700;
-          color: #fde68a;
+          color: #93c5fd;
           margin: 0 0 6px 0;
         }
 
@@ -1280,24 +1319,12 @@ export default function Health({ onBack }) {
           gap: 6px;
           padding: 13px 14px;
           border-radius: 14px;
-          border: 1px solid rgba(255, 255, 255, 0.3);
-          background: rgba(255, 255, 255, 0.12);
+          border: 1px solid rgba(148, 163, 184, 0.35);
+          background: rgba(148, 163, 184, 0.14);
           color: #ffffff;
           font-size: 13.5px;
           font-weight: 700;
           cursor: pointer;
-        }
-
-        /* Weekly AI Summary Card */
-        .health-weekly-card {
-          padding: 14px 16px;
-          border-radius: 16px;
-          border: 1px solid rgba(59, 130, 246, 0.35);
-          background: rgba(59, 130, 246, 0.07);
-          margin-bottom: 18px;
-          display: flex;
-          flex-direction: column;
-          gap: 10px;
         }
 
         .health-weekly-top {
@@ -1308,20 +1335,6 @@ export default function Health({ onBack }) {
           flex-wrap: wrap;
         }
 
-        .health-weekly-btn {
-          display: inline-flex;
-          align-items: center;
-          gap: 6px;
-          padding: 8px 14px;
-          border-radius: 10px;
-          border: 1px solid rgba(59, 130, 246, 0.5);
-          background: rgba(59, 130, 246, 0.16);
-          color: #3b82f6;
-          font-size: 12.5px;
-          font-weight: 700;
-          cursor: pointer;
-        }
-
         .health-weekly-result {
           margin: 0;
           font-size: 13px;
@@ -1329,10 +1342,22 @@ export default function Health({ onBack }) {
           white-space: pre-line;
           padding: 10px 12px;
           border-radius: 10px;
-          background: rgba(148, 163, 184, 0.1);
+          background: var(--bg-secondary, rgba(148, 163, 184, 0.1));
         }
 
-        /* Logs History */
+        .health-history-heading {
+          margin: 0 0 10px 0;
+          font-size: 15px;
+          font-weight: 800;
+        }
+
+        .health-empty-msg {
+          text-align: center;
+          opacity: 0.75;
+          padding: 24px 12px;
+          margin: 0;
+        }
+
         .health-logs-list {
           display: flex;
           flex-direction: column;
@@ -1378,13 +1403,16 @@ export default function Health({ onBack }) {
 
         .health-badge.water {
           background: rgba(14, 165, 233, 0.18);
-          color: #0284c7;
+          color: #38bdf8;
         }
 
         .health-log-issue {
           margin: 0;
           font-size: 15px;
           font-weight: 700;
+          display: flex;
+          align-items: center;
+          gap: 6px;
         }
 
         .health-log-diet {
@@ -1393,6 +1421,9 @@ export default function Health({ onBack }) {
           opacity: 0.85;
           line-height: 1.45;
           white-space: pre-line;
+          display: flex;
+          align-items: flex-start;
+          gap: 6px;
         }
 
         .health-del-btn {
@@ -1470,7 +1501,6 @@ export default function Health({ onBack }) {
                 placeholder={copy.issuePlaceholder}
               />
 
-              {/* Voice Mic + Tanglish/Tamil Selector */}
               <div className="health-mic-group">
                 <select
                   className="health-mic-lang"
@@ -1505,11 +1535,7 @@ export default function Health({ onBack }) {
           </div>
         </div>
 
-        {aiError && (
-          <p style={{ margin: 0, fontSize: 12.5, color: '#ef4444', fontWeight: 600 }}>
-            {aiError}
-          </p>
-        )}
+        {aiError && <p className="health-error-text">{aiError}</p>}
 
         {/* AI Generated Food & Care Guide */}
         {aiGuide && (
@@ -1522,9 +1548,9 @@ export default function Health({ onBack }) {
             <div className="health-ai-cols">
               {aiGuide.careTips?.length > 0 && (
                 <div className="health-ai-subcard">
-                  <h4 style={{ color: '#16a34a' }}>
-                    <CheckCircle2 size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-                    {copy.doLabel}
+                  <h4 className="health-ai-do-heading">
+                    <CheckCircle2 size={14} />
+                    <span>{copy.doLabel}</span>
                   </h4>
                   <ul>
                     {aiGuide.careTips.map((tip, idx) => (
@@ -1536,9 +1562,9 @@ export default function Health({ onBack }) {
 
               {aiGuide.avoidTips?.length > 0 && (
                 <div className="health-ai-subcard">
-                  <h4 style={{ color: '#dc2626' }}>
-                    <AlertCircle size={13} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-                    {copy.avoidLabel}
+                  <h4 className="health-ai-avoid-heading">
+                    <AlertCircle size={14} />
+                    <span>{copy.avoidLabel}</span>
                   </h4>
                   <ul>
                     {aiGuide.avoidTips.map((tip, idx) => (
@@ -1565,7 +1591,7 @@ export default function Health({ onBack }) {
         </div>
 
         <div className="health-bottom-row">
-          <div className="health-field" style={{ minWidth: 160 }}>
+          <div className="health-field health-water-field">
             <label className="health-label">{copy.waterLabel}</label>
             <input
               type="number"
@@ -1589,25 +1615,23 @@ export default function Health({ onBack }) {
         </div>
       </form>
 
-      {/* 2. Meal & Health Alarm Setter (Date + Day + Hour + Minute + AM/PM + Mic) */}
+      {/* 2. Meal & Health Alarm Setter */}
       <div className="health-alarm-card">
         <div className="health-alarm-header">
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 15 }}>
-                <AlarmClock color="#f59e0b" size={18} />
+            <div className="health-section-title-row">
+              <span className="health-section-title">
+                <AlarmClock color="#3b82f6" size={18} />
                 <span>{copy.alarmSectionTitle}</span>
               </span>
               <span className="health-live-clock-pill">
-                <Clock size={13} color="#f59e0b" />
+                <Clock color="#3b82f6" size={13} />
                 <span>
                   {liveClock.displayWithSec} ({getDayName(liveClock.dateKey, activeLang)})
                 </span>
               </span>
             </div>
-            <p style={{ margin: '3px 0 0 0', fontSize: 12.5, opacity: 0.8 }}>
-              {copy.alarmSectionSub}
-            </p>
+            <p className="health-section-sub">{copy.alarmSectionSub}</p>
           </div>
 
           <div className="health-notif-actions">
@@ -1631,7 +1655,7 @@ export default function Health({ onBack }) {
               className="health-test-btn"
               onClick={() => {
                 sendSystemAlarmNotification(
-                  `⏰ PulseAlpha Alarm (${liveClock.display12})`,
+                  `PulseAlpha Alarm (${liveClock.display12})`,
                   'இட்லி & சூடான வெந்நீர் சாப்பிட வேண்டிய நேரம்!'
                 );
                 setRingingAlarm({
@@ -1649,7 +1673,6 @@ export default function Health({ onBack }) {
           </div>
         </div>
 
-        {/* Manual Alarm Creator with Date + Hour + Minute + AM/PM + Voice Mic */}
         <form className="alarm-setter-form" onSubmit={handleAddManualAlarm}>
           <div className="alarm-time-grid">
             <div className="health-field">
@@ -1737,9 +1760,8 @@ export default function Health({ onBack }) {
           </div>
         </form>
 
-        {/* Active & Scheduled Alarms List */}
         {alarms.length === 0 ? (
-          <p style={{ margin: 0, fontSize: 13, opacity: 0.78 }}>{copy.noAlarmsMsg}</p>
+          <p className="alarms-empty-msg">{copy.noAlarmsMsg}</p>
         ) : (
           <div className="alarms-list">
             {alarms.map((al) => (
@@ -1757,13 +1779,11 @@ export default function Health({ onBack }) {
                     </span>
                     {al.source && (
                       <span
-                        className="alarm-day-chip"
-                        style={{
-                          background:
-                            al.source === 'AI'
-                              ? 'rgba(168, 85, 247, 0.22)'
-                              : 'rgba(245, 158, 11, 0.22)',
-                        }}
+                        className={
+                          al.source === 'AI'
+                            ? 'alarm-source-chip-ai'
+                            : 'alarm-source-chip-manual'
+                        }
                       >
                         {al.source}
                       </span>
@@ -1773,16 +1793,7 @@ export default function Health({ onBack }) {
                 </div>
 
                 <div className="alarm-row-right">
-                  <label
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 5,
-                      fontSize: 12,
-                      fontWeight: 800,
-                      cursor: 'pointer',
-                    }}
-                  >
+                  <label className="alarm-toggle-label">
                     <input
                       type="checkbox"
                       checked={Boolean(al.enabled)}
@@ -1810,11 +1821,11 @@ export default function Health({ onBack }) {
       <div className="health-weekly-card">
         <div className="health-weekly-top">
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 14.5 }}>
+            <div className="health-section-title">
               <Activity color="#3b82f6" size={16} />
               <span>{copy.weeklyTitle}</span>
             </div>
-            <p style={{ margin: '2px 0 0 0', fontSize: 12.5, opacity: 0.78 }}>{copy.weeklySub}</p>
+            <p className="health-section-sub">{copy.weeklySub}</p>
           </div>
 
           <button
@@ -1832,10 +1843,10 @@ export default function Health({ onBack }) {
       </div>
 
       {/* 4. Saved Health Logs */}
-      <h3 style={{ margin: '0 0 10px 0', fontSize: 15, fontWeight: 800 }}>{copy.historyTitle}</h3>
+      <h3 className="health-history-heading">{copy.historyTitle}</h3>
 
       {sortedLogs.length === 0 ? (
-        <p style={{ textAlign: 'center', opacity: 0.75, padding: '24px 12px' }}>{copy.emptyMsg}</p>
+        <p className="health-empty-msg">{copy.emptyMsg}</p>
       ) : (
         <div className="health-logs-list">
           {sortedLogs.map((log) => (
@@ -1855,21 +1866,14 @@ export default function Health({ onBack }) {
                 </div>
 
                 <h4 className="health-log-issue">
-                  <HeartPulse
-                    size={15}
-                    color="#10b981"
-                    style={{ verticalAlign: 'middle', marginRight: 6 }}
-                  />
-                  {log.issueText}
+                  <HeartPulse size={15} color="#10b981" />
+                  <span>{log.issueText}</span>
                 </h4>
 
                 {log.dietPlan && (
                   <p className="health-log-diet">
-                    <Utensils
-                      size={13}
-                      style={{ verticalAlign: 'middle', marginRight: 6, opacity: 0.75 }}
-                    />
-                    {log.dietPlan}
+                    <Utensils size={13} />
+                    <span>{log.dietPlan}</span>
                   </p>
                 )}
               </div>
@@ -1888,16 +1892,14 @@ export default function Health({ onBack }) {
         </div>
       )}
 
-      {/* =========================================================
-          FULL-SCREEN RINGING ALARM INTERFACE MODAL
-          ========================================================= */}
+      {/* Full-Screen Ringing Alarm Modal */}
       {ringingAlarm && (
         <div className="alarm-ring-backdrop">
           <div className="alarm-ring-modal" role="alertdialog" aria-modal="true">
             <span className="alarm-ring-status">{copy.alarmRingingBadge}</span>
 
             <div className="alarm-ring-bell-circle">
-              <AlarmClock size={38} color="#fbbf24" />
+              <AlarmClock color="#60a5fa" size={36} />
             </div>
 
             <p className="alarm-ring-clock">{ringingAlarm.displayTime}</p>
