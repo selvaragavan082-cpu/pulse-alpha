@@ -17,23 +17,24 @@ import { formatDateKey } from '../utils/dateHelpers';
 const TODO_TEXT = {
   en: {
     back: 'Back',
-    pageTitle: 'To-Do Board',
-    pageSub: 'Organize your daily tasks, completed items & overdue work',
+    pageTitle: 'To-Do List',
+    pageSub: 'Manage your daily tasks, completed items & overdue work',
     placeholder: 'What needs to be done? (e.g., Pay bill, Submit assignment)...',
     todayBtn: 'Today',
     tomorrowBtn: 'Tomorrow',
     addBtn: 'Add Task',
-    colTasks: 'Tasks',
-    colDone: 'Done',
-    colOverdue: 'Overdue',
-    allCols: 'All (3)',
+    addingBtn: 'Adding...',
+    tabAll: 'All Tasks',
+    tabDone: 'Done',
+    tabOverdue: 'Overdue',
     todayBadge: 'Today',
     noDateBadge: 'Anytime',
-    overdueBadge: 'Date Passed',
+    overdueBadge: 'Overdue',
+    doneBadge: 'Done',
     moveTodayBtn: 'Move to Today',
-    emptyTasks: 'No pending tasks. Add a task above!',
+    emptyAll: 'No tasks yet. Add your first task above!',
     emptyDone: 'No completed tasks yet.',
-    emptyOverdue: 'Great! No overdue tasks.',
+    emptyOverdue: 'No overdue tasks. Everything is on track!',
     deleteTitle: 'Delete task',
   },
   ta: {
@@ -44,36 +45,38 @@ const TODO_TEXT = {
     todayBtn: 'இன்று',
     tomorrowBtn: 'நாளை',
     addBtn: 'சேர்க்க',
-    colTasks: 'Tasks (செய்ய வேண்டியவை)',
-    colDone: 'Done (முடிச்சவை)',
-    colOverdue: 'Overdue (டேட் தள்ளி போனவை)',
-    allCols: 'எல்லாம் (3)',
+    addingBtn: 'சேர்க்கிறது...',
+    tabAll: 'All Tasks',
+    tabDone: 'Done',
+    tabOverdue: 'Overdue',
     todayBadge: 'இன்று (Today)',
     noDateBadge: 'தேதி இல்லை',
-    overdueBadge: 'தேதி முடிந்தது',
+    overdueBadge: 'டேட் முடிந்தது',
+    doneBadge: 'முடிந்தது',
     moveTodayBtn: 'இன்றுக்கு மாற்று',
-    emptyTasks: 'செய்ய வேண்டிய டாஸ்க் எதுவும் இல்ல. மேல ஆட் பண்ணுங்க!',
+    emptyAll: 'டாஸ்க் எதுவும் இல்ல. மேல புது டாஸ்க் ஆட் பண்ணுங்க!',
     emptyDone: 'முடிச்ச டாஸ்க் இன்னும் எதுவும் இல்ல.',
-    emptyOverdue: 'சூப்பர்! டேட் தள்ளிப் போன டாஸ்க் எதுவும் இல்ல.',
+    emptyOverdue: 'டேட் தள்ளிப் போன டாஸ்க் எதுவும் இல்ல!',
     deleteTitle: 'நீக்கு',
   },
   hi: {
     back: 'वापस',
-    pageTitle: 'टू-डू बोर्ड',
+    pageTitle: 'टू-डू लिस्ट',
     pageSub: 'आज के काम, पूरे हुए काम और बकाया टास्क',
     placeholder: 'क्या करना है? यहाँ लिखें...',
     todayBtn: 'आज',
     tomorrowBtn: 'कल',
     addBtn: 'जोड़ें',
-    colTasks: 'Tasks (बाकी)',
-    colDone: 'Done (पूरा हुआ)',
-    colOverdue: 'Overdue (तारीख निकली)',
-    allCols: 'सभी (3)',
+    addingBtn: 'जोड़ रहा है...',
+    tabAll: 'All Tasks',
+    tabDone: 'Done',
+    tabOverdue: 'Overdue',
     todayBadge: 'आज',
     noDateBadge: 'कोई तारीख नहीं',
     overdueBadge: 'तारीख निकल गई',
+    doneBadge: 'पूरा हुआ',
     moveTodayBtn: 'आज पर लाएं',
-    emptyTasks: 'कोई बाकी टास्क नहीं है।',
+    emptyAll: 'अभी कोई टास्क नहीं है। ऊपर से जोड़ें!',
     emptyDone: 'अभी तक कोई टास्क पूरा नहीं हुआ।',
     emptyOverdue: 'कोई बकाया टास्क नहीं है।',
     deleteTitle: 'हटाएं',
@@ -93,58 +96,62 @@ export default function Todo({ onBack }) {
 
   const [title, setTitle] = useState('');
   const [dueDate, setDueDate] = useState(todayKey);
-  const [mobileFilter, setMobileFilter] = useState('ALL');
+  const [activeTab, setActiveTab] = useState('ALL');
+  const [isAdding, setIsAdding] = useState(false);
   const [reschedulingId, setReschedulingId] = useState(null);
 
   const activeLang = language || preferredLang || 'en';
   const copy = TODO_TEXT[activeLang] || TODO_TEXT.en;
 
-  // 3 Columns-ஆ டாஸ்க்குகளைப் பிரிக்கிறோம்: Tasks (Active), Done (Completed), Overdue (Date Passed)
-  const { activeTasks, doneTasks, overdueTasks } = useMemo(() => {
-    const active = [];
-    const done = [];
-    const overdue = [];
+  const { allTasks, doneTasks, overdueTasks } = useMemo(() => {
+    const list = Array.isArray(todos) ? [...todos] : [];
 
-    (todos || []).forEach((item) => {
-      if (item.completed) {
-        done.push(item);
-      } else if (item.dueDate && item.dueDate < todayKey) {
-        overdue.push(item);
-      } else {
-        active.push(item);
-      }
-    });
-
-    // Active Tasks: Today முதல்ல, அப்புறம் upcoming dates வரிசையா
-    active.sort((a, b) => {
+    const sortedAll = [...list].sort((a, b) => {
+      if (a.completed !== b.completed) return a.completed ? 1 : -1;
       const aToday = a.dueDate === todayKey ? 0 : 1;
       const bToday = b.dueDate === todayKey ? 0 : 1;
       if (aToday !== bToday) return aToday - bToday;
       return (a.dueDate || '9999-12-31').localeCompare(b.dueDate || '9999-12-31');
     });
 
-    // Overdue Tasks: சமீபத்துல தவறியது முதல்ல
-    overdue.sort((a, b) => (b.dueDate || '').localeCompare(a.dueDate || ''));
+    const completed = list.filter((item) => Boolean(item.completed));
+
+    const overdue = list
+      .filter((item) => !item.completed && item.dueDate && item.dueDate < todayKey)
+      .sort((a, b) => (b.dueDate || '').localeCompare(a.dueDate || ''));
 
     return {
-      activeTasks: active,
-      doneTasks: done,
+      allTasks: sortedAll,
+      doneTasks: completed,
       overdueTasks: overdue,
     };
   }, [todos, todayKey]);
 
+  const displayedTasks = useMemo(() => {
+    if (activeTab === 'DONE') return doneTasks;
+    if (activeTab === 'OVERDUE') return overdueTasks;
+    return allTasks;
+  }, [activeTab, allTasks, doneTasks, overdueTasks]);
+
   const handleAdd = async (e) => {
-    e.preventDefault();
+    if (e) e.preventDefault();
     const cleanTitle = title.trim();
-    if (!cleanTitle) return;
+    if (!cleanTitle || isAdding) return;
 
-    await addTodo({
-      title: cleanTitle,
-      dueDate: dueDate || todayKey,
-    });
-
-    setTitle('');
-    setDueDate(todayKey);
+    setIsAdding(true);
+    try {
+      await addTodo({
+        title: cleanTitle,
+        dueDate: dueDate || todayKey,
+      });
+      setTitle('');
+      setDueDate(todayKey);
+      setActiveTab('ALL');
+    } catch (err) {
+      console.error('Failed to add task:', err);
+    } finally {
+      setIsAdding(false);
+    }
   };
 
   const handleMoveToToday = async (item) => {
@@ -161,83 +168,18 @@ export default function Todo({ onBack }) {
     }
   };
 
-  const renderTaskCard = (item, columnType) => {
-    const isToday = item.dueDate === todayKey;
-    const isOverdue = columnType === 'overdue';
-    const isDone = columnType === 'done';
-
-    return (
-      <div
-        key={item.id}
-        className={`todo-board-card ${isToday && !isDone ? 'today-highlight' : ''} ${
-          isOverdue ? 'overdue-card' : ''
-        } ${isDone ? 'done-card' : ''}`}
-      >
-        <button
-          type="button"
-          className="todo-check-btn"
-          onClick={() => toggleTodo(item.id)}
-          aria-label="Toggle task status"
-        >
-          {isDone ? (
-            <CheckCircle2 size={20} color="#22c55e" />
-          ) : (
-            <Circle size={20} color={isOverdue ? '#ef4444' : isToday ? '#3b82f6' : '#94a3b8'} />
-          )}
-        </button>
-
-        <div className="todo-card-content">
-          <div className={`todo-card-title ${isDone ? 'strikethrough' : ''}`}>{item.title}</div>
-
-          <div className="todo-card-meta">
-            <span
-              className={`todo-date-pill ${
-                isOverdue ? 'pill-overdue' : isToday && !isDone ? 'pill-today' : ''
-              }`}
-            >
-              <Calendar size={11} />
-              <span>
-                {!item.dueDate
-                  ? copy.noDateBadge
-                  : isToday
-                  ? `${copy.todayBadge} (${item.dueDate})`
-                  : item.dueDate}
-              </span>
-            </span>
-
-            {isOverdue && (
-              <button
-                type="button"
-                className="todo-reschedule-btn"
-                disabled={reschedulingId === item.id}
-                onClick={() => handleMoveToToday(item)}
-              >
-                <CalendarClock size={12} />
-                <span>{copy.moveTodayBtn}</span>
-              </button>
-            )}
-          </div>
-        </div>
-
-        <button
-          type="button"
-          className="todo-del-btn"
-          onClick={() => deleteTodo(item.id)}
-          title={copy.deleteTitle}
-          aria-label={copy.deleteTitle}
-        >
-          <Trash2 size={15} />
-        </button>
-      </div>
-    );
+  const getEmptyMessage = () => {
+    if (activeTab === 'DONE') return copy.emptyDone;
+    if (activeTab === 'OVERDUE') return copy.emptyOverdue;
+    return copy.emptyAll;
   };
 
   return (
-    <div className="todo-board-page">
+    <div className="todo-single-page">
       <style>{`
-        .todo-board-page {
+        .todo-single-page {
           width: 100%;
-          max-width: 1200px;
+          max-width: 820px;
           margin: 0 auto;
           padding-bottom: 32px;
           box-sizing: border-box;
@@ -277,9 +219,6 @@ export default function Todo({ onBack }) {
           border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.25));
           background: var(--bg-card, rgba(255, 255, 255, 0.04));
           margin-bottom: 16px;
-          display: flex;
-          flex-direction: column;
-          gap: 10px;
         }
 
         .todo-add-row {
@@ -340,6 +279,9 @@ export default function Todo({ onBack }) {
         }
 
         .todo-submit-btn {
+          position: relative;
+          z-index: 2;
+          pointer-events: auto;
           display: inline-flex;
           align-items: center;
           justify-content: center;
@@ -360,138 +302,123 @@ export default function Todo({ onBack }) {
           cursor: not-allowed;
         }
 
-        /* Mobile Column Switcher (Hidden on Desktop) */
-        .todo-mobile-tabs {
-          display: none;
-          gap: 6px;
-          overflow-x: auto;
-          padding-bottom: 4px;
-          margin-bottom: 12px;
-        }
-
-        .todo-mob-tab {
-          flex: 0 0 auto;
-          padding: 7px 12px;
-          border-radius: 999px;
-          border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.35));
-          background: var(--bg-secondary, rgba(148, 163, 184, 0.1));
-          color: var(--text-primary, inherit);
-          font-size: 12px;
-          font-weight: 700;
-          cursor: pointer;
-        }
-
-        .todo-mob-tab.active {
-          background: var(--accent-primary, #2563eb);
-          border-color: var(--accent-primary, #2563eb);
-          color: #ffffff;
-        }
-
-        /* 3-Column Board Layout */
-        .todo-three-columns {
+        /* 3 Filter Buttons Row (All Tasks | Done | Overdue) */
+        .todo-filter-buttons {
           display: grid;
           grid-template-columns: repeat(3, minmax(0, 1fr));
-          gap: 14px;
-          align-items: start;
+          gap: 8px;
+          margin-bottom: 14px;
           width: 100%;
         }
 
-        .todo-column {
+        .todo-filter-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          padding: 11px 10px;
+          border-radius: 12px;
+          border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.3));
+          background: var(--bg-card, rgba(255, 255, 255, 0.04));
+          color: var(--text-primary, inherit);
+          font-size: 13.5px;
+          font-weight: 700;
+          cursor: pointer;
+          transition: all 0.15s ease;
+          white-space: nowrap;
+        }
+
+        .todo-filter-btn:hover {
+          border-color: var(--accent-primary, #3b82f6);
+        }
+
+        .todo-filter-btn.active-all {
+          background: #2563eb;
+          border-color: #2563eb;
+          color: #ffffff;
+          box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+        }
+
+        .todo-filter-btn.active-done {
+          background: #16a34a;
+          border-color: #16a34a;
+          color: #ffffff;
+          box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3);
+        }
+
+        .todo-filter-btn.active-overdue {
+          background: #dc2626;
+          border-color: #dc2626;
+          color: #ffffff;
+          box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3);
+        }
+
+        .todo-count-pill {
+          font-size: 11.5px;
+          padding: 1px 7px;
+          border-radius: 999px;
+          background: rgba(148, 163, 184, 0.22);
+        }
+
+        .todo-filter-btn.active-all .todo-count-pill,
+        .todo-filter-btn.active-done .todo-count-pill,
+        .todo-filter-btn.active-overdue .todo-count-pill {
+          background: rgba(255, 255, 255, 0.24);
+          color: #ffffff;
+        }
+
+        /* Single Task List Container Below Buttons */
+        .todo-list-container {
           border-radius: 16px;
           padding: 14px;
           border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.25));
           background: var(--bg-card, rgba(255, 255, 255, 0.03));
-          min-width: 0;
-          box-sizing: border-box;
-        }
-
-        .todo-column.col-tasks {
-          border-top: 3px solid #3b82f6;
-        }
-
-        .todo-column.col-done {
-          border-top: 3px solid #22c55e;
-        }
-
-        .todo-column.col-overdue {
-          border-top: 3px solid #ef4444;
-        }
-
-        .todo-col-header {
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 8px;
-          margin-bottom: 12px;
-          padding-bottom: 8px;
-          border-bottom: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.2));
-        }
-
-        .todo-col-title-group {
-          display: flex;
-          align-items: center;
-          gap: 7px;
-          font-size: 14.5px;
-          font-weight: 800;
-        }
-
-        .todo-col-badge {
-          font-size: 12px;
-          font-weight: 700;
-          padding: 2px 9px;
-          border-radius: 999px;
-          background: var(--bg-secondary, rgba(148, 163, 184, 0.16));
-        }
-
-        .todo-col-list {
           display: flex;
           flex-direction: column;
-          gap: 9px;
-          max-height: 62vh;
-          overflow-y: auto;
+          gap: 10px;
         }
 
         .todo-empty-msg {
           text-align: center;
-          font-size: 13px;
-          opacity: 0.68;
-          padding: 22px 8px;
+          font-size: 13.5px;
+          opacity: 0.72;
+          padding: 28px 12px;
           margin: 0;
         }
 
-        /* Task Card */
-        .todo-board-card {
+        /* Task Row Item */
+        .todo-row-card {
           display: flex;
-          align-items: flex-start;
-          gap: 10px;
-          padding: 11px;
+          align-items: center;
+          gap: 12px;
+          padding: 12px 14px;
           border-radius: 12px;
           border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.25));
           background: var(--bg-secondary, rgba(148, 163, 184, 0.08));
-          transition: transform 0.15s ease;
         }
 
-        .todo-board-card.today-highlight {
+        .todo-row-card.today-highlight {
           border-color: rgba(59, 130, 246, 0.5);
           background: rgba(59, 130, 246, 0.08);
         }
 
-        .todo-board-card.overdue-card {
+        .todo-row-card.overdue-card {
           border-color: rgba(239, 68, 68, 0.45);
-          background: rgba(239, 68, 68, 0.07);
+          background: rgba(239, 68, 68, 0.08);
         }
 
-        .todo-board-card.done-card {
+        .todo-row-card.done-card {
           opacity: 0.82;
         }
 
         .todo-check-btn {
           border: none;
           background: transparent;
-          padding: 2px 0 0 0;
+          padding: 0;
           cursor: pointer;
           flex-shrink: 0;
           display: inline-flex;
+          align-items: center;
         }
 
         .todo-card-content {
@@ -500,7 +427,7 @@ export default function Todo({ onBack }) {
         }
 
         .todo-card-title {
-          font-size: 14px;
+          font-size: 14.5px;
           font-weight: 600;
           line-height: 1.35;
           word-break: break-word;
@@ -516,7 +443,7 @@ export default function Todo({ onBack }) {
           align-items: center;
           flex-wrap: wrap;
           gap: 6px;
-          margin-top: 6px;
+          margin-top: 5px;
         }
 
         .todo-date-pill {
@@ -528,7 +455,7 @@ export default function Todo({ onBack }) {
           padding: 2px 8px;
           border-radius: 999px;
           background: rgba(148, 163, 184, 0.16);
-          opacity: 0.85;
+          opacity: 0.88;
         }
 
         .todo-date-pill.pill-today {
@@ -543,11 +470,17 @@ export default function Todo({ onBack }) {
           opacity: 1;
         }
 
+        .todo-date-pill.pill-done {
+          background: rgba(34, 197, 94, 0.2);
+          color: #4ade80;
+          opacity: 1;
+        }
+
         .todo-reschedule-btn {
           display: inline-flex;
           align-items: center;
           gap: 4px;
-          padding: 3px 8px;
+          padding: 3px 9px;
           border-radius: 999px;
           border: 1px solid rgba(59, 130, 246, 0.45);
           background: rgba(59, 130, 246, 0.14);
@@ -558,41 +491,50 @@ export default function Todo({ onBack }) {
         }
 
         .todo-del-btn {
-          border: none;
-          background: transparent;
+          width: 32px;
+          height: 32px;
+          border-radius: 8px;
+          border: 1px solid rgba(239, 68, 68, 0.28);
+          background: rgba(239, 68, 68, 0.1);
           color: #ef4444;
-          opacity: 0.75;
-          padding: 3px;
+          padding: 0;
           cursor: pointer;
           flex-shrink: 0;
           display: inline-flex;
+          align-items: center;
+          justify-content: center;
         }
 
         .todo-del-btn:hover {
-          opacity: 1;
+          background: rgba(239, 68, 68, 0.22);
         }
 
-        /* Mobile Responsive Adjustments */
-        @media (max-width: 900px) {
-          .todo-mobile-tabs {
-            display: flex;
-          }
-
-          .todo-three-columns {
-            grid-template-columns: 1fr;
-            gap: 12px;
-          }
-
-          .todo-column.hidden-on-mobile {
-            display: none;
-          }
-
-          .todo-col-list {
-            max-height: none;
-          }
-
+        @media (max-width: 640px) {
           .todo-submit-btn {
             width: 100%;
+          }
+
+          .todo-filter-buttons {
+            gap: 6px;
+          }
+
+          .todo-filter-btn {
+            padding: 9px 6px;
+            font-size: 12px;
+            gap: 4px;
+          }
+
+          .todo-filter-btn svg {
+            width: 13px;
+            height: 13px;
+          }
+
+          .todo-list-container {
+            padding: 10px;
+          }
+
+          .todo-row-card {
+            padding: 10px 11px;
           }
         }
       `}</style>
@@ -613,8 +555,8 @@ export default function Todo({ onBack }) {
         </div>
       </div>
 
-      {/* Add Day-to-Day Task Form */}
-      <form className="todo-add-panel" onSubmit={handleAdd}>
+      {/* Add Task Form */}
+      <form className="todo-add-panel" onSubmit={handleAdd} noValidate>
         <div className="todo-add-row">
           <input
             type="text"
@@ -622,7 +564,6 @@ export default function Todo({ onBack }) {
             value={title}
             onChange={(e) => setTitle(e.target.value)}
             placeholder={copy.placeholder}
-            required
           />
 
           <div className="todo-date-controls">
@@ -648,115 +589,149 @@ export default function Todo({ onBack }) {
             />
           </div>
 
-          <button type="submit" className="todo-submit-btn" disabled={!title.trim()}>
+          <button
+            type="submit"
+            className="todo-submit-btn"
+            disabled={!title.trim() || isAdding}
+          >
             <Plus size={16} />
-            <span>{copy.addBtn}</span>
+            <span>{isAdding ? copy.addingBtn : copy.addBtn}</span>
           </button>
         </div>
       </form>
 
-      {/* Mobile Quick Filter Tabs */}
-      <div className="todo-mobile-tabs">
+      {/* 3 Filter Buttons: All Tasks | Done | Overdue */}
+      <div className="todo-filter-buttons" role="tablist">
         <button
           type="button"
-          className={`todo-mob-tab ${mobileFilter === 'ALL' ? 'active' : ''}`}
-          onClick={() => setMobileFilter('ALL')}
+          role="tab"
+          aria-selected={activeTab === 'ALL'}
+          className={`todo-filter-btn ${activeTab === 'ALL' ? 'active-all' : ''}`}
+          onClick={() => setActiveTab('ALL')}
         >
-          {copy.allCols}
+          <ListTodo size={15} />
+          <span>{copy.tabAll}</span>
+          <span className="todo-count-pill">{allTasks.length}</span>
         </button>
+
         <button
           type="button"
-          className={`todo-mob-tab ${mobileFilter === 'TASKS' ? 'active' : ''}`}
-          onClick={() => setMobileFilter('TASKS')}
+          role="tab"
+          aria-selected={activeTab === 'DONE'}
+          className={`todo-filter-btn ${activeTab === 'DONE' ? 'active-done' : ''}`}
+          onClick={() => setActiveTab('DONE')}
         >
-          Tasks ({activeTasks.length})
+          <CheckCircle2 size={15} />
+          <span>{copy.tabDone}</span>
+          <span className="todo-count-pill">{doneTasks.length}</span>
         </button>
+
         <button
           type="button"
-          className={`todo-mob-tab ${mobileFilter === 'DONE' ? 'active' : ''}`}
-          onClick={() => setMobileFilter('DONE')}
+          role="tab"
+          aria-selected={activeTab === 'OVERDUE'}
+          className={`todo-filter-btn ${activeTab === 'OVERDUE' ? 'active-overdue' : ''}`}
+          onClick={() => setActiveTab('OVERDUE')}
         >
-          Done ({doneTasks.length})
-        </button>
-        <button
-          type="button"
-          className={`todo-mob-tab ${mobileFilter === 'OVERDUE' ? 'active' : ''}`}
-          onClick={() => setMobileFilter('OVERDUE')}
-        >
-          Overdue ({overdueTasks.length})
+          <AlertTriangle size={15} />
+          <span>{copy.tabOverdue}</span>
+          <span className="todo-count-pill">{overdueTasks.length}</span>
         </button>
       </div>
 
-      {/* 3 Columns Board: 1. Tasks (Active) | 2. Done (Completed) | 3. Overdue (Date Passed) */}
-      <div className="todo-three-columns">
-        {/* Column 1: Tasks (All Active / Day-to-Day excluding Done & Overdue) */}
-        <section
-          className={`todo-column col-tasks ${
-            mobileFilter !== 'ALL' && mobileFilter !== 'TASKS' ? 'hidden-on-mobile' : ''
-          }`}
-        >
-          <div className="todo-col-header">
-            <div className="todo-col-title-group">
-              <ListTodo size={17} color="#3b82f6" />
-              <span>{copy.colTasks}</span>
-            </div>
-            <span className="todo-col-badge">{activeTasks.length}</span>
-          </div>
+      {/* Filtered Tasks List Shown Directly Below on the Same Page */}
+      <div className="todo-list-container">
+        {displayedTasks.length === 0 ? (
+          <p className="todo-empty-msg">{getEmptyMessage()}</p>
+        ) : (
+          displayedTasks.map((item) => {
+            const isDone = Boolean(item.completed);
+            const isToday = item.dueDate === todayKey;
+            const isOverdue = !isDone && Boolean(item.dueDate) && item.dueDate < todayKey;
 
-          <div className="todo-col-list">
-            {activeTasks.length === 0 ? (
-              <p className="todo-empty-msg">{copy.emptyTasks}</p>
-            ) : (
-              activeTasks.map((item) => renderTaskCard(item, 'tasks'))
-            )}
-          </div>
-        </section>
+            return (
+              <div
+                key={item.id}
+                className={`todo-row-card ${isToday && !isDone ? 'today-highlight' : ''} ${
+                  isOverdue ? 'overdue-card' : ''
+                } ${isDone ? 'done-card' : ''}`}
+              >
+                <button
+                  type="button"
+                  className="todo-check-btn"
+                  onClick={() => toggleTodo(item.id)}
+                  aria-label="Toggle task status"
+                >
+                  {isDone ? (
+                    <CheckCircle2 size={21} color="#22c55e" />
+                  ) : (
+                    <Circle
+                      size={21}
+                      color={isOverdue ? '#ef4444' : isToday ? '#3b82f6' : '#94a3b8'}
+                    />
+                  )}
+                </button>
 
-        {/* Column 2: Done (Completed) */}
-        <section
-          className={`todo-column col-done ${
-            mobileFilter !== 'ALL' && mobileFilter !== 'DONE' ? 'hidden-on-mobile' : ''
-          }`}
-        >
-          <div className="todo-col-header">
-            <div className="todo-col-title-group">
-              <CheckCircle2 size={17} color="#22c55e" />
-              <span>{copy.colDone}</span>
-            </div>
-            <span className="todo-col-badge">{doneTasks.length}</span>
-          </div>
+                <div className="todo-card-content">
+                  <div className={`todo-card-title ${isDone ? 'strikethrough' : ''}`}>
+                    {item.title}
+                  </div>
 
-          <div className="todo-col-list">
-            {doneTasks.length === 0 ? (
-              <p className="todo-empty-msg">{copy.emptyDone}</p>
-            ) : (
-              doneTasks.map((item) => renderTaskCard(item, 'done'))
-            )}
-          </div>
-        </section>
+                  <div className="todo-card-meta">
+                    <span
+                      className={`todo-date-pill ${
+                        isDone
+                          ? 'pill-done'
+                          : isOverdue
+                          ? 'pill-overdue'
+                          : isToday
+                          ? 'pill-today'
+                          : ''
+                      }`}
+                    >
+                      <Calendar size={11} />
+                      <span>
+                        {!item.dueDate
+                          ? copy.noDateBadge
+                          : isToday
+                          ? `${copy.todayBadge} (${item.dueDate})`
+                          : item.dueDate}
+                      </span>
+                    </span>
 
-        {/* Column 3: Overdue (Date Passed) */}
-        <section
-          className={`todo-column col-overdue ${
-            mobileFilter !== 'ALL' && mobileFilter !== 'OVERDUE' ? 'hidden-on-mobile' : ''
-          }`}
-        >
-          <div className="todo-col-header">
-            <div className="todo-col-title-group">
-              <AlertTriangle size={17} color="#ef4444" />
-              <span>{copy.colOverdue}</span>
-            </div>
-            <span className="todo-col-badge">{overdueTasks.length}</span>
-          </div>
+                    {isOverdue && (
+                      <span className="todo-date-pill pill-overdue">{copy.overdueBadge}</span>
+                    )}
 
-          <div className="todo-col-list">
-            {overdueTasks.length === 0 ? (
-              <p className="todo-empty-msg">{copy.emptyOverdue}</p>
-            ) : (
-              overdueTasks.map((item) => renderTaskCard(item, 'overdue'))
-            )}
-          </div>
-        </section>
+                    {isDone && <span className="todo-date-pill pill-done">{copy.doneBadge}</span>}
+
+                    {isOverdue && (
+                      <button
+                        type="button"
+                        className="todo-reschedule-btn"
+                        disabled={reschedulingId === item.id}
+                        onClick={() => handleMoveToToday(item)}
+                      >
+                        <CalendarClock size={12} />
+                        <span>{copy.moveTodayBtn}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  className="todo-del-btn"
+                  onClick={() => deleteTodo(item.id)}
+                  title={copy.deleteTitle}
+                  aria-label={copy.deleteTitle}
+                >
+                  <Trash2 size={15} />
+                </button>
+              </div>
+            );
+          })
+        )}
       </div>
     </div>
   );
