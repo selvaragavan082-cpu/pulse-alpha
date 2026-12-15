@@ -1,4 +1,4 @@
-import React, { useState, useMemo } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import {
   ArrowLeft,
   Plus,
@@ -19,7 +19,8 @@ const TODO_TEXT = {
     back: 'Back',
     pageTitle: 'To-Do List',
     pageSub: 'Manage your daily tasks, completed items & overdue work',
-    placeholder: 'What needs to be done? (e.g., Pay bill, Submit assignment)...',
+    placeholder: 'Type your task here first (e.g., Pay bill, Study)...',
+    emptyInputWarn: 'Please type a task name in the box above first, then click Add Task.',
     todayBtn: 'Today',
     tomorrowBtn: 'Tomorrow',
     addBtn: 'Add Task',
@@ -32,7 +33,7 @@ const TODO_TEXT = {
     overdueBadge: 'Overdue',
     doneBadge: 'Done',
     moveTodayBtn: 'Move to Today',
-    emptyAll: 'No tasks yet. Add your first task above!',
+    emptyAll: 'No tasks yet. Type a task above and click + Add Task!',
     emptyDone: 'No completed tasks yet.',
     emptyOverdue: 'No overdue tasks. Everything is on track!',
     deleteTitle: 'Delete task',
@@ -41,10 +42,11 @@ const TODO_TEXT = {
     back: 'பின்செல்',
     pageTitle: 'டு-டூ லிஸ்ட் (To-Do)',
     pageSub: 'இன்றைய டாஸ்க், முடிச்சவை & டேட் தள்ளிப் போனவை',
-    placeholder: 'இன்னைக்கு என்ன பண்ணணும்? (உதா: Assignment, Bill)...',
+    placeholder: 'முதல்ல இங்க டாஸ்க் பெயரை டைப் பண்ணுங்க (உதா: Assignment)...',
+    emptyInputWarn: 'முதல்ல மேல இருக்குற பாக்ஸ்ல டாஸ்க் பெயரை டைப் பண்ணிட்டு + Add Task அழுத்துங்க!',
     todayBtn: 'இன்று',
     tomorrowBtn: 'நாளை',
-    addBtn: 'சேர்க்க',
+    addBtn: 'Add Task',
     addingBtn: 'சேர்க்கிறது...',
     tabAll: 'All Tasks',
     tabDone: 'Done',
@@ -54,7 +56,7 @@ const TODO_TEXT = {
     overdueBadge: 'டேட் முடிந்தது',
     doneBadge: 'முடிந்தது',
     moveTodayBtn: 'இன்றுக்கு மாற்று',
-    emptyAll: 'டாஸ்க் எதுவும் இல்ல. மேல புது டாஸ்க் ஆட் பண்ணுங்க!',
+    emptyAll: 'டாஸ்க் எதுவும் இல்ல. மேல டைப் பண்ணி + Add Task அழுத்துங்க!',
     emptyDone: 'முடிச்ச டாஸ்க் இன்னும் எதுவும் இல்ல.',
     emptyOverdue: 'டேட் தள்ளிப் போன டாஸ்க் எதுவும் இல்ல!',
     deleteTitle: 'நீக்கு',
@@ -63,10 +65,11 @@ const TODO_TEXT = {
     back: 'वापस',
     pageTitle: 'टू-डू लिस्ट',
     pageSub: 'आज के काम, पूरे हुए काम और बकाया टास्क',
-    placeholder: 'क्या करना है? यहाँ लिखें...',
+    placeholder: 'पहले यहाँ टास्क का नाम लिखें...',
+    emptyInputWarn: 'कृपया पहले ऊपर बॉक्स में टास्क का नाम लिखें, फिर Add Task दबाएं।',
     todayBtn: 'आज',
     tomorrowBtn: 'कल',
-    addBtn: 'जोड़ें',
+    addBtn: 'Add Task',
     addingBtn: 'जोड़ रहा है...',
     tabAll: 'All Tasks',
     tabDone: 'Done',
@@ -76,7 +79,7 @@ const TODO_TEXT = {
     overdueBadge: 'तारीख निकल गई',
     doneBadge: 'पूरा हुआ',
     moveTodayBtn: 'आज पर लाएं',
-    emptyAll: 'अभी कोई टास्क नहीं है। ऊपर से जोड़ें!',
+    emptyAll: 'अभी कोई टास्क नहीं है। ऊपर लिखकर + Add Task दबाएं!',
     emptyDone: 'अभी तक कोई टास्क पूरा नहीं हुआ।',
     emptyOverdue: 'कोई बकाया टास्क नहीं है।',
     deleteTitle: 'हटाएं',
@@ -86,6 +89,7 @@ const TODO_TEXT = {
 export default function Todo({ onBack }) {
   const { todos, addTodo, toggleTodo, deleteTodo } = useLifeData();
   const { language, preferredLang } = useLanguage();
+  const inputRef = useRef(null);
 
   const todayKey = useMemo(() => formatDateKey(new Date()), []);
   const tomorrowKey = useMemo(() => {
@@ -98,6 +102,7 @@ export default function Todo({ onBack }) {
   const [dueDate, setDueDate] = useState(todayKey);
   const [activeTab, setActiveTab] = useState('ALL');
   const [isAdding, setIsAdding] = useState(false);
+  const [inputError, setInputError] = useState(false);
   const [reschedulingId, setReschedulingId] = useState(null);
 
   const activeLang = language || preferredLang || 'en';
@@ -135,9 +140,16 @@ export default function Todo({ onBack }) {
 
   const handleAdd = async (e) => {
     if (e) e.preventDefault();
-    const cleanTitle = title.trim();
-    if (!cleanTitle || isAdding) return;
+    if (isAdding) return;
 
+    const cleanTitle = title.trim();
+    if (!cleanTitle) {
+      setInputError(true);
+      if (inputRef.current) inputRef.current.focus();
+      return;
+    }
+
+    setInputError(false);
     setIsAdding(true);
     try {
       await addTodo({
@@ -233,15 +245,28 @@ export default function Todo({ onBack }) {
           min-width: 0;
           padding: 11px 14px;
           border-radius: 12px;
-          border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.35));
+          border: 1.5px solid var(--border-subtle, rgba(148, 163, 184, 0.35));
           background: var(--bg-secondary, rgba(148, 163, 184, 0.1));
           color: var(--text-primary, inherit);
           font-size: 14px;
           outline: none;
+          transition: border-color 0.15s ease, box-shadow 0.15s ease;
         }
 
         .todo-text-input:focus {
           border-color: var(--accent-primary, #2563eb);
+        }
+
+        .todo-text-input.input-warn {
+          border-color: #ef4444;
+          box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.18);
+        }
+
+        .todo-warn-text {
+          margin: 8px 2px 0 2px;
+          font-size: 12.5px;
+          font-weight: 600;
+          color: #f87171;
         }
 
         .todo-date-controls {
@@ -281,7 +306,6 @@ export default function Todo({ onBack }) {
         .todo-submit-btn {
           position: relative;
           z-index: 2;
-          pointer-events: auto;
           display: inline-flex;
           align-items: center;
           justify-content: center;
@@ -295,11 +319,16 @@ export default function Todo({ onBack }) {
           font-weight: 700;
           cursor: pointer;
           white-space: nowrap;
+          box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
+        }
+
+        .todo-submit-btn:active {
+          transform: scale(0.98);
         }
 
         .todo-submit-btn:disabled {
-          opacity: 0.55;
-          cursor: not-allowed;
+          opacity: 0.65;
+          cursor: wait;
         }
 
         /* 3 Filter Buttons Row (All Tasks | Done | Overdue) */
@@ -556,13 +585,23 @@ export default function Todo({ onBack }) {
       </div>
 
       {/* Add Task Form */}
-      <form className="todo-add-panel" onSubmit={handleAdd} noValidate>
+      <div className="todo-add-panel">
         <div className="todo-add-row">
           <input
+            ref={inputRef}
             type="text"
-            className="todo-text-input"
+            className={`todo-text-input ${inputError ? 'input-warn' : ''}`}
             value={title}
-            onChange={(e) => setTitle(e.target.value)}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              if (inputError && e.target.value.trim()) setInputError(false);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') {
+                e.preventDefault();
+                handleAdd();
+              }
+            }}
             placeholder={copy.placeholder}
           />
 
@@ -590,15 +629,18 @@ export default function Todo({ onBack }) {
           </div>
 
           <button
-            type="submit"
+            type="button"
             className="todo-submit-btn"
-            disabled={!title.trim() || isAdding}
+            disabled={isAdding}
+            onClick={handleAdd}
           >
             <Plus size={16} />
             <span>{isAdding ? copy.addingBtn : copy.addBtn}</span>
           </button>
         </div>
-      </form>
+
+        {inputError && <p className="todo-warn-text">{copy.emptyInputWarn}</p>}
+      </div>
 
       {/* 3 Filter Buttons: All Tasks | Done | Overdue */}
       <div className="todo-filter-buttons" role="tablist">
