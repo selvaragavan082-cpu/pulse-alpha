@@ -6,17 +6,19 @@ import {
   Download,
   Trash2,
   FileText,
-  Image as ImageIcon,
   Film,
-  File,
   X,
   Calendar,
   Search,
   CloudCheck,
   ExternalLink,
+  AlertCircle,
 } from 'lucide-react';
 import { useLifeData } from '../context/LifeDataContext';
 import { useLanguage } from '../context/LanguageContext';
+
+// உங்க LifeDataContext.jsx / api.js-ல இருக்குற Render Backend URL-ஐ இங்க போடுங்க (கடைசியில /api இல்லாம):
+const RENDER_BACKEND_URL = '';
 
 const DOC_TEXT = {
   en: {
@@ -40,11 +42,12 @@ const DOC_TEXT = {
     filterDocs: 'Documents',
     viewBtn: 'View',
     downloadBtn: 'Download',
+    downloadingBtn: 'Downloading...',
     deleteTitle: 'Delete',
     cloudBadge: 'Saved in Cloud',
+    missingBadge: 'Old / Missing File — Re-upload',
     emptyMsg: 'No files uploaded yet. Upload a photo, video, or document above!',
     openNewTab: 'Open in New Tab',
-    previewTitle: 'File Preview',
   },
   ta: {
     back: 'பின்செல்',
@@ -67,11 +70,12 @@ const DOC_TEXT = {
     filterDocs: 'Documents',
     viewBtn: 'View',
     downloadBtn: 'Download',
+    downloadingBtn: 'டவுன்லோட்...',
     deleteTitle: 'நீக்கு',
     cloudBadge: 'Cloud Synced',
+    missingBadge: 'பழைய ஃபைல் — மீண்டும் அப்லோட் செய்',
     emptyMsg: 'இன்னும் எதுவும் அப்லோட் பண்ணல. மேல போட்டோ, வீடியோ அல்லது டாக்குமெண்ட் அப்லோட் பண்ணுங்க!',
     openNewTab: 'புதிய டேப்பில் திற',
-    previewTitle: 'ஃபைல் பிரிவியூ',
   },
   hi: {
     back: 'वापस',
@@ -94,16 +98,18 @@ const DOC_TEXT = {
     filterDocs: 'Documents',
     viewBtn: 'View',
     downloadBtn: 'Download',
+    downloadingBtn: 'डाउनलोड...',
     deleteTitle: 'हटाएं',
     cloudBadge: 'Cloud Synced',
+    missingBadge: 'पुरानी फ़ाइल — फिर से अपलोड करें',
     emptyMsg: 'अभी तक कोई फ़ाइल अपलोड नहीं की गई है।',
     openNewTab: 'नए टैब में खोलें',
-    previewTitle: 'फ़ाइल पूर्वावलोकन',
   },
 };
 
 function getBackendOrigin() {
   const raw =
+    RENDER_BACKEND_URL ||
     import.meta.env.VITE_API_URL ||
     import.meta.env.VITE_BACKEND_URL ||
     '';
@@ -152,12 +158,18 @@ export default function Documents({ onBack }) {
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadError, setUploadError] = useState('');
 
-  const [activeFilter, setActiveFilter] = useState('ALL'); // 'ALL' | 'PHOTO' | 'VIDEO' | 'DOCUMENT'
+  const [activeFilter, setActiveFilter] = useState('ALL');
   const [searchQuery, setSearchQuery] = useState('');
   const [previewItem, setPreviewItem] = useState(null);
+  const [brokenIds, setBrokenIds] = useState({});
+  const [downloadingId, setDownloadingId] = useState(null);
 
   const activeLang = language || preferredLang || 'en';
   const copy = DOC_TEXT[activeLang] || DOC_TEXT.en;
+
+  const markBroken = (id) => {
+    setBrokenIds((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
+  };
 
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
@@ -198,9 +210,14 @@ export default function Documents({ onBack }) {
       xhr.onload = () => {
         if (xhr.status >= 200 && xhr.status < 300) {
           try {
-            resolve(JSON.parse(xhr.responseText));
+            const parsed = JSON.parse(xhr.responseText);
+            if (!parsed.fileUrl) {
+              reject(new Error('Cloud upload URL missing'));
+              return;
+            }
+            resolve(parsed);
           } catch {
-            reject(new Error('Invalid server response'));
+            reject(new Error('Backend URL mismatch — check RENDER_BACKEND_URL'));
           }
         } else {
           reject(new Error(`Upload failed (${xhr.status})`));
@@ -264,22 +281,41 @@ export default function Documents({ onBack }) {
     }
   };
 
-  const handleDownload = (item) => {
+  // Real Blob Download (Works across Vercel & Render without opening blank tabs)
+  const handleDownload = async (item) => {
     const rawUrl = item.fileUrl || item.photoUrl;
-    if (!rawUrl) return;
+    if (!rawUrl || downloadingId === item.id) return;
+
     const fullUrl = resolveCloudUrl(rawUrl);
     const downloadUrl = fullUrl.includes('/api/files/')
       ? `${fullUrl}${fullUrl.includes('?') ? '&' : '?'}download=1`
       : fullUrl;
 
-    const link = document.createElement('a');
-    link.href = downloadUrl;
-    link.setAttribute('download', item.fileName || item.title || 'download');
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
+    setDownloadingId(item.id);
+    try {
+      const response = await fetch(downloadUrl);
+      const contentType = response.headers.get('content-type') || '';
+
+      if (!response.ok || contentType.includes('text/html')) {
+        markBroken(item.id);
+        alert('இந்த பழைய ஃபைல் சர்வர்ல இல்ல. இதை டெலீட் பண்ணிட்டு புதுசா அப்லோட் பண்ணுங்க!');
+        return;
+      }
+
+      const blob = await response.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = blobUrl;
+      link.download = item.fileName || `${item.title || 'pulse-file'}`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      setTimeout(() => window.URL.revokeObjectURL(blobUrl), 2000);
+    } catch {
+      window.open(downloadUrl, '_blank', 'noopener,noreferrer');
+    } finally {
+      setDownloadingId(null);
+    }
   };
 
   const handleDelete = async (item) => {
@@ -456,7 +492,7 @@ export default function Documents({ onBack }) {
           border-radius: 9px;
           border: 1px solid rgba(59, 130, 246, 0.5);
           background: rgba(59, 130, 246, 0.16);
-          color: #60a5fa;
+          color: #3b82f6;
           font-size: 12.5px;
           font-weight: 700;
           white-space: nowrap;
@@ -480,7 +516,7 @@ export default function Documents({ onBack }) {
           margin: 0;
           font-size: 12.5px;
           font-weight: 600;
-          color: #f87171;
+          color: #ef4444;
         }
 
         .docs-submit-btn {
@@ -579,11 +615,13 @@ export default function Documents({ onBack }) {
 
         .doc-thumb-box {
           width: 100%;
-          height: 145px;
-          background: rgba(15, 23, 42, 0.45);
+          height: 150px;
+          background: #1e293b;
           display: flex;
+          flex-direction: column;
           align-items: center;
           justify-content: center;
+          gap: 6px;
           overflow: hidden;
           position: relative;
           cursor: pointer;
@@ -593,18 +631,33 @@ export default function Documents({ onBack }) {
           width: 100%;
           height: 100%;
           object-fit: cover;
+          display: block;
         }
 
         .doc-type-badge {
           position: absolute;
           top: 8px;
           left: 8px;
+          z-index: 2;
           padding: 3px 9px;
           border-radius: 999px;
           font-size: 11px;
           font-weight: 700;
-          background: rgba(15, 23, 42, 0.82);
+          background: rgba(15, 23, 42, 0.85);
           color: #f8fafc;
+        }
+
+        .doc-missing-fallback {
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          color: #94a3b8;
+          font-size: 11.5px;
+          font-weight: 600;
+          padding: 12px;
+          text-align: center;
         }
 
         .doc-card-body {
@@ -628,7 +681,7 @@ export default function Documents({ onBack }) {
           flex-wrap: wrap;
           gap: 6px;
           font-size: 11.5px;
-          opacity: 0.8;
+          opacity: 0.85;
         }
 
         .doc-card-notes {
@@ -656,15 +709,15 @@ export default function Documents({ onBack }) {
           padding: 8px 10px;
           border-radius: 10px;
           border: 1px solid rgba(59, 130, 246, 0.5);
-          background: rgba(59, 130, 246, 0.16);
-          color: #60a5fa;
+          background: rgba(59, 130, 246, 0.14);
+          color: #2563eb;
           font-size: 12.5px;
           font-weight: 700;
           cursor: pointer;
         }
 
         .doc-btn-view:hover {
-          background: rgba(59, 130, 246, 0.26);
+          background: rgba(59, 130, 246, 0.24);
         }
 
         .doc-btn-download {
@@ -681,6 +734,11 @@ export default function Documents({ onBack }) {
           font-size: 12.5px;
           font-weight: 700;
           cursor: pointer;
+        }
+
+        .doc-btn-download:disabled {
+          opacity: 0.6;
+          cursor: wait;
         }
 
         .doc-btn-download:hover {
@@ -752,11 +810,13 @@ export default function Documents({ onBack }) {
         .doc-preview-body {
           flex: 1;
           overflow: auto;
-          padding: 16px;
+          padding: 20px;
           display: flex;
+          flex-direction: column;
           align-items: center;
           justify-content: center;
           background: #020617;
+          min-height: 240px;
         }
 
         .doc-preview-media {
@@ -950,7 +1010,7 @@ export default function Documents({ onBack }) {
         </div>
       </div>
 
-      {/* Cloud Saved Items List with View & Download Buttons */}
+      {/* Cloud Saved Items List */}
       {filteredDocs.length === 0 ? (
         <p style={{ textAlign: 'center', opacity: 0.75, padding: '28px 12px' }}>
           {copy.emptyMsg}
@@ -959,10 +1019,11 @@ export default function Documents({ onBack }) {
         <div className="docs-cards-grid">
           {filteredDocs.map((item) => {
             const hasFile = Boolean(item.resolvedUrl);
+            const isBroken = Boolean(brokenIds[item.id]);
+
             return (
               <div key={item.id} className="doc-item-card">
                 <div>
-                  {/* Thumbnail Preview */}
                   <div
                     className="doc-thumb-box"
                     onClick={() => hasFile && setPreviewItem(item)}
@@ -975,13 +1036,19 @@ export default function Documents({ onBack }) {
                         : 'Document'}
                     </span>
 
-                    {item.category === 'PHOTO' && hasFile ? (
+                    {item.category === 'PHOTO' && hasFile && !isBroken ? (
                       <img
                         src={item.resolvedUrl}
-                        alt={item.title}
+                        alt=""
                         className="doc-thumb-img"
                         loading="lazy"
+                        onError={() => markBroken(item.id)}
                       />
+                    ) : isBroken ? (
+                      <div className="doc-missing-fallback">
+                        <AlertCircle size={28} color="#f59e0b" />
+                        <span>{copy.missingBadge}</span>
+                      </div>
                     ) : item.category === 'VIDEO' ? (
                       <Film size={44} color="#a855f7" />
                     ) : (
@@ -989,18 +1056,31 @@ export default function Documents({ onBack }) {
                     )}
                   </div>
 
-                  {/* Card Details */}
                   <div className="doc-card-body">
                     <h3 className="doc-card-title">{item.title}</h3>
 
                     <div className="doc-card-meta">
-                      {hasFile && (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: '#4ade80' }}>
+                      {hasFile && !isBroken ? (
+                        <span
+                          style={{
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: 3,
+                            color: '#16a34a',
+                            fontWeight: 600,
+                          }}
+                        >
                           <CloudCheck size={13} />
                           <span>{copy.cloudBadge}</span>
                         </span>
-                      )}
+                      ) : isBroken ? (
+                        <span style={{ color: '#d97706', fontWeight: 600 }}>
+                          {copy.missingBadge}
+                        </span>
+                      ) : null}
+
                       {item.fileSize > 0 && <span>• {formatBytes(item.fileSize)}</span>}
+
                       {item.expiryDate && (
                         <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
                           <Calendar size={12} />
@@ -1029,10 +1109,13 @@ export default function Documents({ onBack }) {
                       <button
                         type="button"
                         className="doc-btn-download"
+                        disabled={downloadingId === item.id}
                         onClick={() => handleDownload(item)}
                       >
                         <Download size={15} />
-                        <span>{copy.downloadBtn}</span>
+                        <span>
+                          {downloadingId === item.id ? copy.downloadingBtn : copy.downloadBtn}
+                        </span>
                       </button>
                     </>
                   )}
@@ -1053,16 +1136,10 @@ export default function Documents({ onBack }) {
         </div>
       )}
 
-      {/* Full In-App Preview Modal (Photo / Video / PDF / Document) */}
+      {/* Full In-App Preview Modal */}
       {previewItem && (
-        <div
-          className="doc-preview-backdrop"
-          onClick={() => setPreviewItem(null)}
-        >
-          <div
-            className="doc-preview-modal"
-            onClick={(e) => e.stopPropagation()}
-          >
+        <div className="doc-preview-backdrop" onClick={() => setPreviewItem(null)}>
+          <div className="doc-preview-modal" onClick={(e) => e.stopPropagation()}>
             <div className="doc-preview-header">
               <h3 className="doc-preview-title">{previewItem.title}</h3>
               <div className="doc-preview-btns">
@@ -1080,7 +1157,7 @@ export default function Documents({ onBack }) {
                   target="_blank"
                   rel="noopener noreferrer"
                   className="doc-btn-view"
-                  style={{ textDecoration: 'none' }}
+                  style={{ textDecoration: 'none', color: '#60a5fa' }}
                 >
                   <ExternalLink size={14} />
                   <span>{copy.openNewTab}</span>
@@ -1098,11 +1175,17 @@ export default function Documents({ onBack }) {
             </div>
 
             <div className="doc-preview-body">
-              {previewItem.category === 'PHOTO' ? (
+              {brokenIds[previewItem.id] ? (
+                <div className="doc-missing-fallback">
+                  <AlertCircle size={40} color="#f59e0b" />
+                  <p style={{ margin: 0, fontSize: 14 }}>{copy.missingBadge}</p>
+                </div>
+              ) : previewItem.category === 'PHOTO' ? (
                 <img
                   src={previewItem.resolvedUrl}
                   alt={previewItem.title}
                   className="doc-preview-media"
+                  onError={() => markBroken(previewItem.id)}
                 />
               ) : previewItem.category === 'VIDEO' ? (
                 <video
@@ -1111,6 +1194,7 @@ export default function Documents({ onBack }) {
                   autoPlay
                   playsInline
                   className="doc-preview-media"
+                  onError={() => markBroken(previewItem.id)}
                 />
               ) : (
                 <iframe
