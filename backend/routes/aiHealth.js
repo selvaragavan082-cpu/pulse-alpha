@@ -57,7 +57,7 @@ async function generateWithModel(apiKey, modelName, promptText, expectJson) {
     ],
     generationConfig: {
       temperature: 0.5,
-      maxOutputTokens: 800,
+      maxOutputTokens: 900,
       ...(expectJson ? { responseMimeType: 'application/json' } : {}),
     },
   };
@@ -103,7 +103,6 @@ async function callGeminiAPI(promptText, expectJson = false) {
     }
   }
 
-  // Fallback: Auto-discover active Flash model from Gemini API
   const discovered = await discoverFlashModel(apiKey);
   if (discovered && !PREFERRED_MODELS.includes(discovered)) {
     try {
@@ -134,47 +133,75 @@ function safeParseJson(rawText) {
   }
 }
 
-// 1. AI Diet Plan, Hydration & Self-Care Auto-Fill
+// 1. AI Diet Plan, Hydration, Tanglish Support & Auto-Timers
 router.post('/suggest', async (req, res) => {
   try {
-    const { issueText = '', currentDiet = '', language = 'en' } = req.body || {};
-    const cleanIssue = String(issueText).trim();
+    const {
+      issueText = '',
+      currentDiet = '',
+      language = 'en',
+      currentTime = '09:00',
+    } = req.body || {};
 
+    const cleanIssue = String(issueText).trim();
     if (!cleanIssue) {
-      return res.status(400).json({ message: 'Please enter a health note or goal first.' });
+      return res.status(400).json({ message: 'Please enter or speak a health note first.' });
     }
 
-    const langInstruction =
-      language === 'ta'
-        ? 'Write all values in natural Tamil (with simple English food terms where helpful).'
-        : language === 'hi'
-        ? 'Write all values in natural Hindi.'
-        : 'Write all values in clear, simple English.';
-
-    const prompt = `You are a practical South Indian / Indian daily wellness and nutrition assistant inside a personal planner app.
-User's health note or wellness goal: "${cleanIssue}"
+    const prompt = `You are a friendly, practical South Indian / Indian daily wellness assistant inside a personal planner app.
+User's input (may be in Tanglish — Tamil words written in English letters like "tired ah iruku", "thalai vali", "thookam varala", OR Tamil script, OR English): "${cleanIssue}"
+Current local time of user (24-hour HH:MM): "${currentTime}"
 ${currentDiet ? `User's existing diet note: "${currentDiet}"` : ''}
 
-Rules:
+Language Matching Rule:
+- Detect the user's input style!
+- If the user wrote in Tanglish (Tamil in English script), reply in warm, natural Tanglish (e.g., "Kalaila warm water kudichitu light ah idli saptunga").
+- If the user wrote in Tamil script (or app language is "${language}" === "ta" without Tanglish), reply in natural Tamil script.
+- If the user wrote in English, reply in clear, friendly English.
+
+Safety & Content Rules:
 - Do NOT prescribe medicines, tablets, or medical diagnoses.
-- Focus on practical home-cooked Indian/South Indian food, hydration, and rest habits.
-- ${langInstruction}
-- Return ONLY valid JSON matching this exact schema:
+- Focus on home-cooked Indian/South Indian food, hydration, eye/body rest, and sleep habits.
+- Generate 3 to 4 practical timed reminders ("reminders") scheduled AFTER the user's current time "${currentTime}" today (using 24-hour "HH:MM" format, e.g., "16:30", "19:00", "21:30"). If currentTime is late night (after 21:30), schedule from morning "07:30" onwards.
+
+Return ONLY valid JSON matching this exact schema:
 {
-  "dietPlan": "Concise 1-day meal plan (Morning, Lunch, Evening, Dinner) in 2-3 short lines",
+  "dietPlan": "Concise meal & hydration plan in 2-3 short lines",
   "waterTarget": "Numeric string in liters like 2.5 or 3.0",
   "careTips": ["Short tip 1", "Short tip 2", "Short tip 3"],
-  "avoidTips": ["Thing to avoid 1", "Thing to avoid 2"]
+  "avoidTips": ["Thing to avoid 1", "Thing to avoid 2"],
+  "reminders": [
+    { "time": "16:30", "title": "Drink 1 glass water & rest eyes for 10 mins", "category": "water" },
+    { "time": "20:00", "title": "Light dinner (Idli / Chapati + veggies)", "category": "meal" }
+  ]
 }`;
 
     const rawText = await callGeminiAPI(prompt, true);
     const parsed = safeParseJson(rawText);
+
+    const normalizedReminders = Array.isArray(parsed.reminders)
+      ? parsed.reminders
+          .filter((r) => r && r.time && r.title)
+          .slice(0, 5)
+          .map((r, idx) => {
+            const cleanTime = String(r.time).trim().slice(0, 5);
+            return {
+              id: `ai-rem-${Date.now()}-${idx}`,
+              time: /^\d{2}:\d{2}$/.test(cleanTime) ? cleanTime : '18:00',
+              title: String(r.title).trim(),
+              category: String(r.category || 'wellness').trim(),
+              enabled: true,
+              lastTriggeredDate: '',
+            };
+          })
+      : [];
 
     return res.json({
       dietPlan: String(parsed.dietPlan || '').trim(),
       waterTarget: String(parsed.waterTarget || '2.5').replace(/[^0-9.]/g, '') || '2.5',
       careTips: Array.isArray(parsed.careTips) ? parsed.careTips.slice(0, 3) : [],
       avoidTips: Array.isArray(parsed.avoidTips) ? parsed.avoidTips.slice(0, 2) : [],
+      reminders: normalizedReminders,
     });
   } catch (err) {
     console.error('AI Health suggest error:', err.message);
@@ -206,7 +233,7 @@ router.post('/weekly-summary', async (req, res) => {
         ? 'Respond in simple, encouraging Tamil (3 short bullet points).'
         : language === 'hi'
         ? 'Respond in simple, encouraging Hindi (3 short bullet points).'
-        : 'Respond in simple, encouraging English (3 short bullet points).';
+        : 'Respond in simple, encouraging English or friendly Tanglish if the user logs use Tanglish (3 short bullet points).';
 
     const prompt = `Analyze these last 7 days of personal wellness logs and give 3 short, practical lifestyle observations (hydration, food consistency, and sleep duration). Do not diagnose or prescribe medicine.
 ${langInstruction}
