@@ -376,3 +376,16 @@ export const LifeDataProvider = ({ children }) => {
 };
 
 export const useLifeData = () => useContext(LifeDataContext);
+const addDocument = async (docData) => {
+  const payload = {
+    title: docData.title,
+    expiryDate: docData.expiryDate || '',
+    notes: docData.notes || '',
+    photoUrl: docData.fileUrl || docData.photoUrl || '',
+    fileUrl: docData.fileUrl || docData.photoUrl || '',
+    fileName: docData.fileName || '',
+    mimeType: docData.mimeType || '',
+    fileSize: docData.fileSize || 0,
+  };
+  // ... உங்கள் existing API post / state update code ...
+};

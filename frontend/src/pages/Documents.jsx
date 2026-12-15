@@ -1,295 +1,1128 @@
-import React, { useState } from 'react';
+import React, { useState, useMemo, useRef } from 'react';
 import {
   ArrowLeft,
-  Plus,
-  X,
-  FileText,
-  Camera,
-  Image,
+  Upload,
+  Eye,
+  Download,
   Trash2,
-  ChevronRight,
-  Loader2,
-  Sparkles,
+  FileText,
+  Image as ImageIcon,
+  Film,
+  File,
+  X,
+  Calendar,
+  Search,
+  CloudCheck,
+  ExternalLink,
 } from 'lucide-react';
 import { useLifeData } from '../context/LifeDataContext';
 import { useLanguage } from '../context/LanguageContext';
-import { getStatusLight } from '../utils/dateHelpers';
-import { scanDocumentImage } from '../utils/ocrDateExtractor';
-import '../styles/Documents.css';
+
+const DOC_TEXT = {
+  en: {
+    back: 'Back',
+    pageTitle: 'Cloud Documents & Media',
+    pageSub: 'Upload photos, videos & documents — access, view & download on any device',
+    titleLabel: 'Title / Document Name',
+    titlePlaceholder: 'e.g., Passport, College ID, Trip Video, Notes PDF...',
+    fileLabel: 'Choose Photo, Video, or Document (Max 50MB)',
+    pickFileBtn: 'Select Photo / Video / File',
+    changeFileBtn: 'Change File',
+    expiryLabel: 'Expiry / Reminder Date (Optional)',
+    notesLabel: 'Notes (Optional)',
+    notesPlaceholder: 'Add any details or description...',
+    uploadBtn: 'Upload & Save to Cloud',
+    uploadingBtn: 'Uploading to Cloud...',
+    searchPlaceholder: 'Search uploaded photos, videos, documents...',
+    filterAll: 'All',
+    filterPhotos: 'Photos',
+    filterVideos: 'Videos',
+    filterDocs: 'Documents',
+    viewBtn: 'View',
+    downloadBtn: 'Download',
+    deleteTitle: 'Delete',
+    cloudBadge: 'Saved in Cloud',
+    emptyMsg: 'No files uploaded yet. Upload a photo, video, or document above!',
+    openNewTab: 'Open in New Tab',
+    previewTitle: 'File Preview',
+  },
+  ta: {
+    back: 'பின்செல்',
+    pageTitle: 'டாக்குமெண்ட்ஸ் & மீடியா (Cloud)',
+    pageSub: 'போட்டோ, வீடியோ & டாக்குமெண்ட் அப்லோட் பண்ணுங்க — எந்த டிவைஸ்லயும் View & Download பண்ணலாம்',
+    titleLabel: 'பெயர் / தலைப்பு',
+    titlePlaceholder: 'உதா: Passport, ID Card, Video, Notes PDF...',
+    fileLabel: 'போட்டோ, வீடியோ அல்லது டாக்குமெண்ட் தேர்ந்தெடுங்க (Max 50MB)',
+    pickFileBtn: 'Photo / Video / File தேர்வு செய்',
+    changeFileBtn: 'ஃபைல் மாற்று',
+    expiryLabel: 'காலாவதி தேதி (விருப்பப்பட்டால்)',
+    notesLabel: 'குறிப்புகள் (விருப்பப்பட்டால்)',
+    notesPlaceholder: 'கூடுதல் விவரம்...',
+    uploadBtn: 'Cloud-ல் அப்லோட் & சேமி',
+    uploadingBtn: 'Cloud-ல் அப்லோட் ஆகிறது...',
+    searchPlaceholder: 'போட்டோ, வீடியோ, டாக்குமெண்ட் தேடுங்க...',
+    filterAll: 'All',
+    filterPhotos: 'Photos',
+    filterVideos: 'Videos',
+    filterDocs: 'Documents',
+    viewBtn: 'View',
+    downloadBtn: 'Download',
+    deleteTitle: 'நீக்கு',
+    cloudBadge: 'Cloud Synced',
+    emptyMsg: 'இன்னும் எதுவும் அப்லோட் பண்ணல. மேல போட்டோ, வீடியோ அல்லது டாக்குமெண்ட் அப்லோட் பண்ணுங்க!',
+    openNewTab: 'புதிய டேப்பில் திற',
+    previewTitle: 'ஃபைல் பிரிவியூ',
+  },
+  hi: {
+    back: 'वापस',
+    pageTitle: 'क्लाउड दस्तावेज़ और मीडिया',
+    pageSub: 'फ़ोटो, वीडियो और दस्तावेज़ अपलोड करें — किसी भी डिवाइस पर देखें और डाउनलोड करें',
+    titleLabel: 'शीर्षक / दस्तावेज़ का नाम',
+    titlePlaceholder: 'जैसे: पासपोर्ट, आईडी कार्ड, वीडियो, PDF...',
+    fileLabel: 'फ़ोटो, वीडियो या दस्तावेज़ चुनें (अधिकतम 50MB)',
+    pickFileBtn: 'फ़ोटो / वीडियो / फ़ाइल चुनें',
+    changeFileBtn: 'फ़ाइल बदलें',
+    expiryLabel: 'समाप्ति तिथि (वैकल्पिक)',
+    notesLabel: 'नोट्स (वैकल्पिक)',
+    notesPlaceholder: 'विवरण लिखें...',
+    uploadBtn: 'क्लाउड में अपलोड और सेव करें',
+    uploadingBtn: 'क्लाउड में अपलोड हो रहा है...',
+    searchPlaceholder: 'फ़ोटो, वीडियो या दस्तावेज़ खोजें...',
+    filterAll: 'All',
+    filterPhotos: 'Photos',
+    filterVideos: 'Videos',
+    filterDocs: 'Documents',
+    viewBtn: 'View',
+    downloadBtn: 'Download',
+    deleteTitle: 'हटाएं',
+    cloudBadge: 'Cloud Synced',
+    emptyMsg: 'अभी तक कोई फ़ाइल अपलोड नहीं की गई है।',
+    openNewTab: 'नए टैब में खोलें',
+    previewTitle: 'फ़ाइल पूर्वावलोकन',
+  },
+};
+
+function getBackendOrigin() {
+  const raw =
+    import.meta.env.VITE_API_URL ||
+    import.meta.env.VITE_BACKEND_URL ||
+    '';
+  return raw.replace(/\/api\/?$/, '').replace(/\/$/, '');
+}
+
+function resolveCloudUrl(url) {
+  if (!url) return '';
+  if (url.startsWith('http://') || url.startsWith('https://') || url.startsWith('data:')) {
+    return url;
+  }
+  const origin = getBackendOrigin();
+  return `${origin}${url.startsWith('/') ? '' : '/'}${url}`;
+}
+
+function getFileCategory(mimeType = '', fileName = '', url = '') {
+  const m = String(mimeType).toLowerCase();
+  const n = `${fileName} ${url}`.toLowerCase();
+  if (m.startsWith('image/') || /\.(png|jpe?g|gif|webp|bmp|svg)(\?|$)/.test(n)) {
+    return 'PHOTO';
+  }
+  if (m.startsWith('video/') || /\.(mp4|webm|ogg|mov|mkv|avi)(\?|$)/.test(n)) {
+    return 'VIDEO';
+  }
+  return 'DOCUMENT';
+}
+
+function formatBytes(bytes) {
+  const num = Number(bytes);
+  if (!num || Number.isNaN(num)) return '';
+  if (num < 1024) return `${num} B`;
+  if (num < 1024 * 1024) return `${(num / 1024).toFixed(1)} KB`;
+  return `${(num / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 export default function Documents({ onBack }) {
   const { documents, addDocument, deleteDocument } = useLifeData();
-  const { t } = useLanguage();
-
-  const [addOpen, setAddOpen] = useState(false);
-  const [viewDoc, setViewDoc] = useState(null);
+  const { language, preferredLang } = useLanguage();
+  const fileInputRef = useRef(null);
 
   const [title, setTitle] = useState('');
   const [expiryDate, setExpiryDate] = useState('');
   const [notes, setNotes] = useState('');
-  const [photoUrl, setPhotoUrl] = useState('');
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadError, setUploadError] = useState('');
 
-  const [scanning, setScanning] = useState(false);
-  const [scanProgress, setScanProgress] = useState(0);
-  const [scanNotice, setScanNotice] = useState(null);
+  const [activeFilter, setActiveFilter] = useState('ALL'); // 'ALL' | 'PHOTO' | 'VIDEO' | 'DOCUMENT'
+  const [searchQuery, setSearchQuery] = useState('');
+  const [previewItem, setPreviewItem] = useState(null);
+
+  const activeLang = language || preferredLang || 'en';
+  const copy = DOC_TEXT[activeLang] || DOC_TEXT.en;
 
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
+    setUploadError('');
+    setSelectedFile(file);
+    if (!title.trim()) {
+      const nameWithoutExt = file.name.replace(/\.[^/.]+$/, '');
+      setTitle(nameWithoutExt);
+    }
+  };
 
-    const reader = new FileReader();
-    reader.onload = async () => {
-      const dataUrl = reader.result;
-      setPhotoUrl(dataUrl);
-      setScanNotice(null);
+  const uploadFileToCloud = (file) =>
+    new Promise((resolve, reject) => {
+      const formData = new FormData();
+      formData.append('file', file);
 
-      try {
-        setScanning(true);
-        setScanProgress(0);
+      const xhr = new XMLHttpRequest();
+      const uploadEndpoint = `${getBackendOrigin()}/api/files/upload`;
 
-        const { expiryDate: detectedDate, suggestedTitle } = await scanDocumentImage(
-          dataUrl,
-          (pct) => setScanProgress(pct)
-        );
+      xhr.open('POST', uploadEndpoint, true);
 
-        if (suggestedTitle && !title.trim()) {
-          setTitle(suggestedTitle);
-        }
-
-        if (detectedDate) {
-          setExpiryDate(detectedDate);
-          setScanNotice({
-            type: 'success',
-            text: `${t('expiryLabel')}: ${detectedDate}`,
-          });
-        } else {
-          setScanNotice({
-            type: 'warn',
-            text: t('validityDateLabel'),
-          });
-        }
-      } catch (err) {
-        console.error('OCR scan error:', err);
-      } finally {
-        setScanning(false);
+      const token =
+        localStorage.getItem('token') ||
+        localStorage.getItem('authToken') ||
+        localStorage.getItem('pulse_token');
+      if (token) {
+        xhr.setRequestHeader('Authorization', `Bearer ${token}`);
       }
-    };
-    reader.readAsDataURL(file);
-  };
 
-  const resetForm = () => {
-    setTitle('');
-    setExpiryDate('');
-    setNotes('');
-    setPhotoUrl('');
-    setScanNotice(null);
-    setScanning(false);
-    setAddOpen(false);
-  };
+      xhr.upload.onprogress = (event) => {
+        if (event.lengthComputable) {
+          const pct = Math.round((event.loaded / event.total) * 100);
+          setUploadProgress(pct);
+        }
+      };
 
-  const handleSave = (e) => {
-    e.preventDefault();
-    if (!title.trim() || !expiryDate) return;
-    addDocument({
-      title: title.trim(),
-      expiryDate,
-      notes: notes.trim(),
-      photoUrl,
+      xhr.onload = () => {
+        if (xhr.status >= 200 && xhr.status < 300) {
+          try {
+            resolve(JSON.parse(xhr.responseText));
+          } catch {
+            reject(new Error('Invalid server response'));
+          }
+        } else {
+          reject(new Error(`Upload failed (${xhr.status})`));
+        }
+      };
+
+      xhr.onerror = () => reject(new Error('Network error while uploading to cloud'));
+      xhr.send(formData);
     });
-    resetForm();
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    if (uploading) return;
+
+    const cleanTitle = title.trim() || (selectedFile ? selectedFile.name : '');
+    if (!cleanTitle && !selectedFile) return;
+
+    setUploading(true);
+    setUploadProgress(0);
+    setUploadError('');
+
+    try {
+      let uploadedMeta = {
+        fileUrl: '',
+        fileName: '',
+        mimeType: '',
+        fileSize: 0,
+      };
+
+      if (selectedFile) {
+        const res = await uploadFileToCloud(selectedFile);
+        uploadedMeta = {
+          fileUrl: res.fileUrl,
+          fileName: res.fileName || selectedFile.name,
+          mimeType: res.mimeType || selectedFile.type,
+          fileSize: res.fileSize || selectedFile.size,
+        };
+      }
+
+      await addDocument({
+        title: cleanTitle,
+        expiryDate: expiryDate || '',
+        notes: notes.trim(),
+        photoUrl: uploadedMeta.fileUrl,
+        fileUrl: uploadedMeta.fileUrl,
+        fileName: uploadedMeta.fileName,
+        mimeType: uploadedMeta.mimeType,
+        fileSize: uploadedMeta.fileSize,
+      });
+
+      setTitle('');
+      setExpiryDate('');
+      setNotes('');
+      setSelectedFile(null);
+      setUploadProgress(0);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    } catch (err) {
+      setUploadError(err.message || 'Upload failed. Please try again.');
+    } finally {
+      setUploading(false);
+    }
   };
+
+  const handleDownload = (item) => {
+    const rawUrl = item.fileUrl || item.photoUrl;
+    if (!rawUrl) return;
+    const fullUrl = resolveCloudUrl(rawUrl);
+    const downloadUrl = fullUrl.includes('/api/files/')
+      ? `${fullUrl}${fullUrl.includes('?') ? '&' : '?'}download=1`
+      : fullUrl;
+
+    const link = document.createElement('a');
+    link.href = downloadUrl;
+    link.setAttribute('download', item.fileName || item.title || 'download');
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  };
+
+  const handleDelete = async (item) => {
+    const rawUrl = item.fileUrl || item.photoUrl || '';
+    const match = rawUrl.match(/\/api\/files\/([a-fA-F0-9]{24})/);
+    if (match?.[1]) {
+      fetch(`${getBackendOrigin()}/api/files/${match[1]}`, { method: 'DELETE' }).catch(
+        () => {}
+      );
+    }
+    await deleteDocument(item.id);
+  };
+
+  const normalizedDocs = useMemo(() => {
+    return (documents || []).map((doc) => {
+      const rawUrl = doc.fileUrl || doc.photoUrl || '';
+      const resolvedUrl = resolveCloudUrl(rawUrl);
+      const category = getFileCategory(doc.mimeType, doc.fileName || doc.title, rawUrl);
+      return {
+        ...doc,
+        rawUrl,
+        resolvedUrl,
+        category,
+      };
+    });
+  }, [documents]);
+
+  const filteredDocs = useMemo(() => {
+    return normalizedDocs.filter((item) => {
+      if (activeFilter !== 'ALL' && item.category !== activeFilter) return false;
+      if (searchQuery.trim()) {
+        const q = searchQuery.trim().toLowerCase();
+        const hay = `${item.title} ${item.fileName || ''} ${item.notes || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [normalizedDocs, activeFilter, searchQuery]);
+
+  const counts = useMemo(() => {
+    let photo = 0;
+    let video = 0;
+    let doc = 0;
+    normalizedDocs.forEach((d) => {
+      if (d.category === 'PHOTO') photo += 1;
+      else if (d.category === 'VIDEO') video += 1;
+      else doc += 1;
+    });
+    return { all: normalizedDocs.length, photo, video, doc };
+  }, [normalizedDocs]);
 
   return (
-    <div>
-      <div className="page-header">
-        <div className="page-title-group">
-          <button className="btn-secondary" onClick={onBack}>
-            <ArrowLeft size={18} />
-          </button>
-          <h1 className="page-title">{t('docsTitle')}</h1>
+    <div className="cloud-docs-page">
+      <style>{`
+        .cloud-docs-page {
+          width: 100%;
+          max-width: 960px;
+          margin: 0 auto;
+          padding-bottom: 36px;
+          box-sizing: border-box;
+        }
+
+        .docs-top-bar {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          margin-bottom: 16px;
+          flex-wrap: wrap;
+        }
+
+        .docs-title-wrap {
+          display: flex;
+          align-items: center;
+          gap: 12px;
+        }
+
+        .docs-heading {
+          margin: 0;
+          font-size: 22px;
+          font-weight: 800;
+        }
+
+        .docs-sub {
+          margin: 2px 0 0 0;
+          font-size: 13px;
+          opacity: 0.78;
+        }
+
+        /* Upload Panel */
+        .docs-upload-card {
+          padding: 16px;
+          border-radius: 16px;
+          border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.28));
+          background: var(--bg-card, rgba(255, 255, 255, 0.04));
+          margin-bottom: 18px;
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
+        }
+
+        .docs-form-grid {
+          display: grid;
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+          gap: 12px;
+        }
+
+        .docs-field {
+          display: flex;
+          flex-direction: column;
+          gap: 5px;
+        }
+
+        .docs-field.full-span {
+          grid-column: 1 / -1;
+        }
+
+        .docs-label {
+          font-size: 12.5px;
+          font-weight: 700;
+          opacity: 0.85;
+        }
+
+        .docs-input {
+          width: 100%;
+          padding: 10px 12px;
+          border-radius: 11px;
+          border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.35));
+          background: var(--bg-secondary, rgba(148, 163, 184, 0.1));
+          color: var(--text-primary, inherit);
+          font-size: 13.5px;
+          box-sizing: border-box;
+          outline: none;
+        }
+
+        .docs-input:focus {
+          border-color: var(--accent-primary, #2563eb);
+        }
+
+        .docs-file-dropzone {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 12px;
+          padding: 12px 14px;
+          border-radius: 12px;
+          border: 1.5px dashed rgba(59, 130, 246, 0.55);
+          background: rgba(59, 130, 246, 0.07);
+          cursor: pointer;
+          flex-wrap: wrap;
+        }
+
+        .docs-file-info {
+          display: flex;
+          align-items: center;
+          gap: 10px;
+          min-width: 0;
+          flex: 1;
+        }
+
+        .docs-file-name {
+          font-size: 13.5px;
+          font-weight: 700;
+          word-break: break-all;
+        }
+
+        .docs-file-size {
+          font-size: 11.5px;
+          opacity: 0.75;
+        }
+
+        .docs-pick-btn {
+          padding: 7px 12px;
+          border-radius: 9px;
+          border: 1px solid rgba(59, 130, 246, 0.5);
+          background: rgba(59, 130, 246, 0.16);
+          color: #60a5fa;
+          font-size: 12.5px;
+          font-weight: 700;
+          white-space: nowrap;
+        }
+
+        .docs-progress-wrap {
+          width: 100%;
+          height: 8px;
+          border-radius: 999px;
+          background: rgba(148, 163, 184, 0.2);
+          overflow: hidden;
+        }
+
+        .docs-progress-bar {
+          height: 100%;
+          background: linear-gradient(90deg, #2563eb, #a855f7);
+          transition: width 0.2s ease;
+        }
+
+        .docs-error-msg {
+          margin: 0;
+          font-size: 12.5px;
+          font-weight: 600;
+          color: #f87171;
+        }
+
+        .docs-submit-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 8px;
+          padding: 11px 20px;
+          border-radius: 12px;
+          border: none;
+          background: #2563eb;
+          color: #ffffff;
+          font-size: 14px;
+          font-weight: 700;
+          cursor: pointer;
+          align-self: flex-start;
+          box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+        }
+
+        .docs-submit-btn:disabled {
+          opacity: 0.55;
+          cursor: not-allowed;
+        }
+
+        /* Filter & Search Row */
+        .docs-toolbar {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          margin-bottom: 14px;
+          flex-wrap: wrap;
+        }
+
+        .docs-filter-pills {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          flex-wrap: wrap;
+        }
+
+        .docs-pill {
+          padding: 7px 12px;
+          border-radius: 999px;
+          border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.35));
+          background: var(--bg-card, rgba(255, 255, 255, 0.04));
+          color: var(--text-primary, inherit);
+          font-size: 12.5px;
+          font-weight: 700;
+          cursor: pointer;
+        }
+
+        .docs-pill.active {
+          background: #2563eb;
+          border-color: #2563eb;
+          color: #ffffff;
+        }
+
+        .docs-search-wrap {
+          display: flex;
+          align-items: center;
+          gap: 7px;
+          padding: 7px 12px;
+          border-radius: 11px;
+          border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.35));
+          background: var(--bg-secondary, rgba(148, 163, 184, 0.1));
+          flex: 1 1 220px;
+          max-width: 320px;
+        }
+
+        .docs-search-input {
+          border: none;
+          outline: none;
+          background: transparent;
+          color: inherit;
+          font-size: 13px;
+          width: 100%;
+        }
+
+        /* Saved Cloud Cards Grid */
+        .docs-cards-grid {
+          display: grid;
+          grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
+          gap: 14px;
+        }
+
+        .doc-item-card {
+          border-radius: 16px;
+          border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.28));
+          background: var(--bg-card, rgba(255, 255, 255, 0.04));
+          overflow: hidden;
+          display: flex;
+          flex-direction: column;
+          justify-content: space-between;
+        }
+
+        .doc-thumb-box {
+          width: 100%;
+          height: 145px;
+          background: rgba(15, 23, 42, 0.45);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          overflow: hidden;
+          position: relative;
+          cursor: pointer;
+        }
+
+        .doc-thumb-img {
+          width: 100%;
+          height: 100%;
+          object-fit: cover;
+        }
+
+        .doc-type-badge {
+          position: absolute;
+          top: 8px;
+          left: 8px;
+          padding: 3px 9px;
+          border-radius: 999px;
+          font-size: 11px;
+          font-weight: 700;
+          background: rgba(15, 23, 42, 0.82);
+          color: #f8fafc;
+        }
+
+        .doc-card-body {
+          padding: 12px 14px;
+          display: flex;
+          flex-direction: column;
+          gap: 6px;
+          flex: 1;
+        }
+
+        .doc-card-title {
+          margin: 0;
+          font-size: 15px;
+          font-weight: 700;
+          word-break: break-word;
+        }
+
+        .doc-card-meta {
+          display: flex;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 6px;
+          font-size: 11.5px;
+          opacity: 0.8;
+        }
+
+        .doc-card-notes {
+          margin: 2px 0 0 0;
+          font-size: 12.5px;
+          opacity: 0.78;
+          line-height: 1.35;
+        }
+
+        /* View + Download + Delete Buttons Bar */
+        .doc-card-actions {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          padding: 10px 14px 12px 14px;
+          border-top: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.2));
+        }
+
+        .doc-btn-view {
+          flex: 1;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 5px;
+          padding: 8px 10px;
+          border-radius: 10px;
+          border: 1px solid rgba(59, 130, 246, 0.5);
+          background: rgba(59, 130, 246, 0.16);
+          color: #60a5fa;
+          font-size: 12.5px;
+          font-weight: 700;
+          cursor: pointer;
+        }
+
+        .doc-btn-view:hover {
+          background: rgba(59, 130, 246, 0.26);
+        }
+
+        .doc-btn-download {
+          flex: 1;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 5px;
+          padding: 8px 10px;
+          border-radius: 10px;
+          border: none;
+          background: #16a34a;
+          color: #ffffff;
+          font-size: 12.5px;
+          font-weight: 700;
+          cursor: pointer;
+        }
+
+        .doc-btn-download:hover {
+          background: #15803d;
+        }
+
+        .doc-btn-delete {
+          width: 34px;
+          height: 34px;
+          border-radius: 10px;
+          border: 1px solid rgba(239, 68, 68, 0.35);
+          background: rgba(239, 68, 68, 0.12);
+          color: #ef4444;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          cursor: pointer;
+          flex-shrink: 0;
+        }
+
+        /* In-App Full File Preview Modal */
+        .doc-preview-backdrop {
+          position: fixed;
+          inset: 0;
+          z-index: 2000;
+          background: rgba(2, 6, 23, 0.82);
+          backdrop-filter: blur(6px);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 16px;
+        }
+
+        .doc-preview-modal {
+          width: 100%;
+          max-width: 820px;
+          max-height: 90vh;
+          border-radius: 18px;
+          background: #0f172a;
+          color: #f8fafc;
+          border: 1px solid rgba(148, 163, 184, 0.3);
+          display: flex;
+          flex-direction: column;
+          overflow: hidden;
+        }
+
+        .doc-preview-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          padding: 14px 16px;
+          border-bottom: 1px solid rgba(148, 163, 184, 0.22);
+        }
+
+        .doc-preview-title {
+          margin: 0;
+          font-size: 16px;
+          font-weight: 700;
+          word-break: break-word;
+        }
+
+        .doc-preview-btns {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+        }
+
+        .doc-preview-body {
+          flex: 1;
+          overflow: auto;
+          padding: 16px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          background: #020617;
+        }
+
+        .doc-preview-media {
+          max-width: 100%;
+          max-height: 68vh;
+          border-radius: 10px;
+        }
+
+        .doc-preview-iframe {
+          width: 100%;
+          height: 68vh;
+          border: none;
+          border-radius: 10px;
+          background: #ffffff;
+        }
+
+        @media (max-width: 640px) {
+          .docs-form-grid {
+            grid-template-columns: 1fr;
+          }
+
+          .docs-submit-btn {
+            width: 100%;
+          }
+
+          .docs-search-wrap {
+            max-width: 100%;
+          }
+        }
+      `}</style>
+
+      {/* Top Header */}
+      <div className="docs-top-bar">
+        <div className="docs-title-wrap">
+          {onBack && (
+            <button type="button" className="btn-secondary" onClick={onBack}>
+              <ArrowLeft size={16} />
+              <span>{copy.back}</span>
+            </button>
+          )}
+          <div>
+            <h1 className="docs-heading">{copy.pageTitle}</h1>
+            <p className="docs-sub">{copy.pageSub}</p>
+          </div>
         </div>
-        <button className="btn-primary" onClick={() => setAddOpen(true)}>
-          <Plus size={18} />
-          <span>{t('addBtn')}</span>
-        </button>
       </div>
 
-      {documents.length === 0 ? (
-        <div className="docs-empty">
-          <FileText size={44} style={{ marginBottom: '10px', opacity: 0.6 }} />
-          <p style={{ fontWeight: 600, color: 'var(--text-platinum)' }}>{t('noDocsTitle')}</p>
-          <p style={{ fontSize: '13px', marginTop: '4px' }}>{t('noDocsSub')}</p>
-        </div>
-      ) : (
-        <div className="docs-list">
-          {documents.map((doc) => {
-            const status = getStatusLight(doc.expiryDate);
-            return (
-              <div key={doc.id} className="doc-card" onClick={() => setViewDoc(doc)}>
-                {doc.photoUrl ? (
-                  <img src={doc.photoUrl} alt={doc.title} className="doc-thumb" />
-                ) : (
-                  <div className="doc-thumb-placeholder">
-                    <FileText size={24} />
+      {/* Cloud Upload Form */}
+      <form className="docs-upload-card" onSubmit={handleSubmit}>
+        <div className="docs-field full-span">
+          <label className="docs-label">{copy.fileLabel}</label>
+          <div
+            className="docs-file-dropzone"
+            onClick={() => fileInputRef.current?.click()}
+            role="button"
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter') fileInputRef.current?.click();
+            }}
+          >
+            <div className="docs-file-info">
+              <Upload size={20} color="#3b82f6" />
+              <div>
+                <div className="docs-file-name">
+                  {selectedFile ? selectedFile.name : copy.pickFileBtn}
+                </div>
+                {selectedFile && (
+                  <div className="docs-file-size">
+                    {formatBytes(selectedFile.size)} • {selectedFile.type || 'File'}
                   </div>
                 )}
+              </div>
+            </div>
 
-                <div className="doc-info">
-                  <div className="doc-title">{doc.title}</div>
-                  <div className="doc-expiry">
-                    {t('expiryLabel')}: {doc.expiryDate}
+            <span className="docs-pick-btn">
+              {selectedFile ? copy.changeFileBtn : copy.pickFileBtn}
+            </span>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip"
+              style={{ display: 'none' }}
+              onChange={handleFileChange}
+            />
+          </div>
+        </div>
+
+        <div className="docs-form-grid">
+          <div className="docs-field">
+            <label className="docs-label">{copy.titleLabel}</label>
+            <input
+              type="text"
+              className="docs-input"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              placeholder={copy.titlePlaceholder}
+              required={!selectedFile}
+            />
+          </div>
+
+          <div className="docs-field">
+            <label className="docs-label">{copy.expiryLabel}</label>
+            <input
+              type="date"
+              className="docs-input"
+              value={expiryDate}
+              onChange={(e) => setExpiryDate(e.target.value)}
+            />
+          </div>
+
+          <div className="docs-field full-span">
+            <label className="docs-label">{copy.notesLabel}</label>
+            <input
+              type="text"
+              className="docs-input"
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder={copy.notesPlaceholder}
+            />
+          </div>
+        </div>
+
+        {uploading && (
+          <div className="docs-progress-wrap">
+            <div
+              className="docs-progress-bar"
+              style={{ width: `${Math.max(12, uploadProgress)}%` }}
+            />
+          </div>
+        )}
+
+        {uploadError && <p className="docs-error-msg">{uploadError}</p>}
+
+        <button
+          type="submit"
+          className="docs-submit-btn"
+          disabled={uploading || (!title.trim() && !selectedFile)}
+        >
+          <Upload size={16} />
+          <span>
+            {uploading
+              ? `${copy.uploadingBtn} ${uploadProgress > 0 ? `(${uploadProgress}%)` : ''}`
+              : copy.uploadBtn}
+          </span>
+        </button>
+      </form>
+
+      {/* Filter Pills + Search */}
+      <div className="docs-toolbar">
+        <div className="docs-filter-pills">
+          <button
+            type="button"
+            className={`docs-pill ${activeFilter === 'ALL' ? 'active' : ''}`}
+            onClick={() => setActiveFilter('ALL')}
+          >
+            {copy.filterAll} ({counts.all})
+          </button>
+          <button
+            type="button"
+            className={`docs-pill ${activeFilter === 'PHOTO' ? 'active' : ''}`}
+            onClick={() => setActiveFilter('PHOTO')}
+          >
+            {copy.filterPhotos} ({counts.photo})
+          </button>
+          <button
+            type="button"
+            className={`docs-pill ${activeFilter === 'VIDEO' ? 'active' : ''}`}
+            onClick={() => setActiveFilter('VIDEO')}
+          >
+            {copy.filterVideos} ({counts.video})
+          </button>
+          <button
+            type="button"
+            className={`docs-pill ${activeFilter === 'DOCUMENT' ? 'active' : ''}`}
+            onClick={() => setActiveFilter('DOCUMENT')}
+          >
+            {copy.filterDocs} ({counts.doc})
+          </button>
+        </div>
+
+        <div className="docs-search-wrap">
+          <Search size={15} opacity={0.7} />
+          <input
+            type="text"
+            className="docs-search-input"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={copy.searchPlaceholder}
+          />
+        </div>
+      </div>
+
+      {/* Cloud Saved Items List with View & Download Buttons */}
+      {filteredDocs.length === 0 ? (
+        <p style={{ textAlign: 'center', opacity: 0.75, padding: '28px 12px' }}>
+          {copy.emptyMsg}
+        </p>
+      ) : (
+        <div className="docs-cards-grid">
+          {filteredDocs.map((item) => {
+            const hasFile = Boolean(item.resolvedUrl);
+            return (
+              <div key={item.id} className="doc-item-card">
+                <div>
+                  {/* Thumbnail Preview */}
+                  <div
+                    className="doc-thumb-box"
+                    onClick={() => hasFile && setPreviewItem(item)}
+                  >
+                    <span className="doc-type-badge">
+                      {item.category === 'PHOTO'
+                        ? 'Photo'
+                        : item.category === 'VIDEO'
+                        ? 'Video'
+                        : 'Document'}
+                    </span>
+
+                    {item.category === 'PHOTO' && hasFile ? (
+                      <img
+                        src={item.resolvedUrl}
+                        alt={item.title}
+                        className="doc-thumb-img"
+                        loading="lazy"
+                      />
+                    ) : item.category === 'VIDEO' ? (
+                      <Film size={44} color="#a855f7" />
+                    ) : (
+                      <FileText size={44} color="#38bdf8" />
+                    )}
                   </div>
-                  <span className="status-pill" style={{ color: status.rawHex || 'var(--text-muted)' }}>
-                    <span
-                      className="status-dot"
-                      style={{ backgroundColor: status.rawHex || 'var(--accent-primary)' }}
-                    />
-                    {status.label}
-                  </span>
+
+                  {/* Card Details */}
+                  <div className="doc-card-body">
+                    <h3 className="doc-card-title">{item.title}</h3>
+
+                    <div className="doc-card-meta">
+                      {hasFile && (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3, color: '#4ade80' }}>
+                          <CloudCheck size={13} />
+                          <span>{copy.cloudBadge}</span>
+                        </span>
+                      )}
+                      {item.fileSize > 0 && <span>• {formatBytes(item.fileSize)}</span>}
+                      {item.expiryDate && (
+                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                          <Calendar size={12} />
+                          <span>{item.expiryDate}</span>
+                        </span>
+                      )}
+                    </div>
+
+                    {item.notes && <p className="doc-card-notes">{item.notes}</p>}
+                  </div>
                 </div>
 
-                <button
-                  type="button"
-                  className="btn-delete-icon"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    deleteDocument(doc.id);
-                  }}
-                >
-                  <Trash2 size={16} />
-                </button>
+                {/* View, Download & Delete Buttons */}
+                <div className="doc-card-actions">
+                  {hasFile && (
+                    <>
+                      <button
+                        type="button"
+                        className="doc-btn-view"
+                        onClick={() => setPreviewItem(item)}
+                      >
+                        <Eye size={15} />
+                        <span>{copy.viewBtn}</span>
+                      </button>
 
-                <ChevronRight size={18} color="var(--text-muted)" />
+                      <button
+                        type="button"
+                        className="doc-btn-download"
+                        onClick={() => handleDownload(item)}
+                      >
+                        <Download size={15} />
+                        <span>{copy.downloadBtn}</span>
+                      </button>
+                    </>
+                  )}
+
+                  <button
+                    type="button"
+                    className="doc-btn-delete"
+                    onClick={() => handleDelete(item)}
+                    title={copy.deleteTitle}
+                    aria-label={copy.deleteTitle}
+                  >
+                    <Trash2 size={15} />
+                  </button>
+                </div>
               </div>
             );
           })}
         </div>
       )}
 
-      {addOpen && (
-        <div className="modal-backdrop" onClick={resetForm}>
-          <form className="modal-box" onClick={(e) => e.stopPropagation()} onSubmit={handleSave}>
-            <div className="modal-header">
-              <h3 className="modal-title">{t('addDocModal')}</h3>
-              <button type="button" className="btn-secondary" onClick={resetForm}>
-                <X size={18} />
-              </button>
-            </div>
+      {/* Full In-App Preview Modal (Photo / Video / PDF / Document) */}
+      {previewItem && (
+        <div
+          className="doc-preview-backdrop"
+          onClick={() => setPreviewItem(null)}
+        >
+          <div
+            className="doc-preview-modal"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="doc-preview-header">
+              <h3 className="doc-preview-title">{previewItem.title}</h3>
+              <div className="doc-preview-btns">
+                <button
+                  type="button"
+                  className="doc-btn-download"
+                  onClick={() => handleDownload(previewItem)}
+                >
+                  <Download size={14} />
+                  <span>{copy.downloadBtn}</span>
+                </button>
 
-            <div className="doc-upload-row">
-              <label className="doc-upload-label">
-                <Camera size={18} />
-                <span>{t('cameraBtn')}</span>
-                <input type="file" accept="image/*" capture="environment" hidden onChange={handleFileChange} />
-              </label>
+                <a
+                  href={previewItem.resolvedUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="doc-btn-view"
+                  style={{ textDecoration: 'none' }}
+                >
+                  <ExternalLink size={14} />
+                  <span>{copy.openNewTab}</span>
+                </a>
 
-              <label className="doc-upload-label">
-                <Image size={18} />
-                <span>{t('uploadPhotoBtn')}</span>
-                <input type="file" accept="image/*" hidden onChange={handleFileChange} />
-              </label>
-            </div>
-
-            {scanning && (
-              <div className="ocr-status-box">
-                <Loader2 size={16} className="spin-icon" />
-                <span>
-                  {t('scanningText')} {scanProgress}%
-                </span>
-              </div>
-            )}
-
-            {!scanning && scanNotice && (
-              <div className={`ocr-status-box ${scanNotice.type}`}>
-                <Sparkles size={16} />
-                <span>{scanNotice.text}</span>
-              </div>
-            )}
-
-            {photoUrl && <img src={photoUrl} alt="Preview" className="doc-preview-img" />}
-
-            <input
-              type="text"
-              className="form-input"
-              placeholder={t('docNamePlaceholder')}
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
-              required
-            />
-
-            <label style={{ display: 'block', fontSize: '12px', color: 'var(--text-muted)', marginBottom: '6px' }}>
-              {t('validityDateLabel')}
-            </label>
-            <input
-              type="date"
-              className="form-input"
-              value={expiryDate}
-              onChange={(e) => setExpiryDate(e.target.value)}
-              required
-            />
-
-            <input
-              type="text"
-              className="form-input"
-              placeholder={t('notesPlaceholder')}
-              value={notes}
-              onChange={(e) => setNotes(e.target.value)}
-            />
-
-            <button type="submit" className="btn-primary" style={{ width: '100%' }} disabled={scanning}>
-              {scanning ? `${scanProgress}%...` : t('saveSyncBtn')}
-            </button>
-          </form>
-        </div>
-      )}
-
-      {viewDoc && (() => {
-        const status = getStatusLight(viewDoc.expiryDate);
-        return (
-          <div className="modal-backdrop" onClick={() => setViewDoc(null)}>
-            <div className="modal-box" onClick={(e) => e.stopPropagation()}>
-              <div className="modal-header">
-                <h3 className="modal-title">{viewDoc.title}</h3>
-                <button className="btn-secondary" onClick={() => setViewDoc(null)}>
-                  <X size={18} />
+                <button
+                  type="button"
+                  className="doc-btn-delete"
+                  onClick={() => setPreviewItem(null)}
+                  aria-label="Close preview"
+                >
+                  <X size={16} />
                 </button>
               </div>
+            </div>
 
-              <div style={{ marginBottom: '12px' }}>
-                <span className="status-pill" style={{ color: status.rawHex || 'var(--text-platinum)' }}>
-                  <span
-                    className="status-dot"
-                    style={{ backgroundColor: status.rawHex || 'var(--accent-primary)' }}
-                  />
-                  {t('expiryLabel')}: {viewDoc.expiryDate} ({status.label})
-                </span>
-              </div>
-
-              {viewDoc.notes && (
-                <p style={{ fontSize: '14px', color: 'var(--text-muted)', marginBottom: '12px' }}>
-                  {viewDoc.notes}
-                </p>
+            <div className="doc-preview-body">
+              {previewItem.category === 'PHOTO' ? (
+                <img
+                  src={previewItem.resolvedUrl}
+                  alt={previewItem.title}
+                  className="doc-preview-media"
+                />
+              ) : previewItem.category === 'VIDEO' ? (
+                <video
+                  src={previewItem.resolvedUrl}
+                  controls
+                  autoPlay
+                  playsInline
+                  className="doc-preview-media"
+                />
+              ) : (
+                <iframe
+                  src={previewItem.resolvedUrl}
+                  title={previewItem.title}
+                  className="doc-preview-iframe"
+                />
               )}
-
-              {viewDoc.photoUrl && (
-                <img src={viewDoc.photoUrl} alt={viewDoc.title} className="doc-preview-img" />
-              )}
-
-              <button
-                className="btn-secondary"
-                style={{ width: '100%', color: 'var(--light-red)', borderColor: 'var(--light-red)' }}
-                onClick={() => {
-                  deleteDocument(viewDoc.id);
-                  setViewDoc(null);
-                }}
-              >
-                <Trash2 size={16} />
-                <span>{t('deleteDocBtn')}</span>
-              </button>
             </div>
           </div>
-        );
-      })()}
+        </div>
+      )}
     </div>
   );
 }

@@ -50,3 +50,5 @@ const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
   console.log(`PulseAlpha Server running on http://localhost:${PORT}`);
 });
+const filesRouter = require('./routes/files');
+app.use('/api/files', filesRouter);
