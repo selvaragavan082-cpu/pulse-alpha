@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   Plus,
   X,
+  Trash2,
   Calendar as CalendarIcon,
   CheckCircle2,
   FileText,
@@ -30,6 +31,7 @@ const MODAL_TEXT = {
     savingBtn: 'Saving...',
     cancelBtn: 'Cancel',
     addTooltip: 'Add details to this date',
+    deleteTooltip: 'Delete entry',
     modules: {
       todo: 'To-Do Task',
       important: 'Important Date',
@@ -54,6 +56,7 @@ const MODAL_TEXT = {
     savingBtn: 'சேமிக்கிறது...',
     cancelBtn: 'ரத்து',
     addTooltip: 'இந்த தேதியில் விவரம் சேர்க்க',
+    deleteTooltip: 'நீக்கு',
     modules: {
       todo: 'டாஸ்க் (To-Do)',
       important: 'முக்கிய நாள்',
@@ -78,6 +81,7 @@ const MODAL_TEXT = {
     savingBtn: 'सेव हो रहा है...',
     cancelBtn: 'रद्द करें',
     addTooltip: 'विवरण जोड़ें',
+    deleteTooltip: 'हटाएं',
     modules: {
       todo: 'टास्क (To-Do)',
       important: 'महत्वपूर्ण दिन',
@@ -101,10 +105,15 @@ export default function DayDetailsModal({ visible, selectedDate, events = [], on
   const {
     healthLogs,
     addTodo,
+    deleteTodo,
     addImportantDate,
+    deleteImportantDate,
     addDocument,
+    deleteDocument,
     addCareerGoal,
+    deleteCareerGoal,
     addHealthLog,
+    deleteHealthLog,
   } = useLifeData();
 
   const [showAddForm, setShowAddForm] = useState(false);
@@ -114,11 +123,11 @@ export default function DayDetailsModal({ visible, selectedDate, events = [], on
   const [waterTarget, setWaterTarget] = useState('2.5');
   const [progress, setProgress] = useState(0);
   const [submitting, setSubmitting] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
 
   const activeLang = language || preferredLang || 'en';
   const copy = MODAL_TEXT[activeLang] || MODAL_TEXT.en;
 
-  // Date maarum bodhu form reset pannum
   useEffect(() => {
     setShowAddForm(false);
     setModuleType('todo');
@@ -127,9 +136,9 @@ export default function DayDetailsModal({ visible, selectedDate, events = [], on
     setWaterTarget('2.5');
     setProgress(0);
     setSubmitting(false);
+    setDeletingId(null);
   }, [selectedDate, visible]);
 
-  // Health logs-ayum selected date events kooda sethu kaattrom
   const combinedDayEvents = useMemo(() => {
     if (!selectedDate) return [];
     const dayHealth = (healthLogs || [])
@@ -196,6 +205,27 @@ export default function DayDetailsModal({ visible, selectedDate, events = [], on
       setShowAddForm(false);
     } finally {
       setSubmitting(false);
+    }
+  };
+
+  const handleDeleteEntry = async (ev) => {
+    if (!ev?.id || deletingId) return;
+    setDeletingId(ev.id);
+    try {
+      const idStr = String(ev.id);
+      if (idStr.startsWith('todo-')) {
+        await deleteTodo(idStr.slice(5));
+      } else if (idStr.startsWith('doc-')) {
+        await deleteDocument(idStr.slice(4));
+      } else if (idStr.startsWith('imp-')) {
+        await deleteImportantDate(idStr.slice(4));
+      } else if (idStr.startsWith('car-')) {
+        await deleteCareerGoal(idStr.slice(4));
+      } else if (idStr.startsWith('health-')) {
+        await deleteHealthLog(idStr.slice(7));
+      }
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -432,7 +462,7 @@ export default function DayDetailsModal({ visible, selectedDate, events = [], on
           border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.25));
           background: var(--bg-secondary, rgba(148, 163, 184, 0.08));
           display: flex;
-          align-items: flex-start;
+          align-items: center;
           gap: 10px;
         }
 
@@ -440,7 +470,6 @@ export default function DayDetailsModal({ visible, selectedDate, events = [], on
           width: 10px;
           height: 10px;
           border-radius: 50%;
-          margin-top: 4px;
           flex-shrink: 0;
         }
 
@@ -460,11 +489,37 @@ export default function DayDetailsModal({ visible, selectedDate, events = [], on
           font-size: 14px;
           font-weight: 700;
           margin: 2px 0;
+          word-break: break-word;
         }
 
         .day-event-detail {
           font-size: 12px;
           opacity: 0.78;
+        }
+
+        .day-event-delete-btn {
+          width: 32px;
+          height: 32px;
+          border-radius: 8px;
+          border: 1px solid rgba(239, 68, 68, 0.3);
+          background: rgba(239, 68, 68, 0.12);
+          color: #ef4444;
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          flex-shrink: 0;
+          cursor: pointer;
+          transition: background 0.15s ease, transform 0.15s ease;
+        }
+
+        .day-event-delete-btn:hover {
+          background: rgba(239, 68, 68, 0.22);
+          transform: scale(1.05);
+        }
+
+        .day-event-delete-btn:disabled {
+          opacity: 0.45;
+          cursor: not-allowed;
         }
 
         @media (max-width: 640px) {
@@ -490,7 +545,7 @@ export default function DayDetailsModal({ visible, selectedDate, events = [], on
       `}</style>
 
       <div className="day-modal-card" onClick={(e) => e.stopPropagation()}>
-        {/* Header with + Icon & Close Button on Top-Right Corner */}
+        {/* Header with + Icon & Close Button */}
         <div className="day-modal-header">
           <div>
             <p className="day-modal-sub">{copy.selectedPlan}</p>
@@ -626,7 +681,7 @@ export default function DayDetailsModal({ visible, selectedDate, events = [], on
           </form>
         )}
 
-        {/* Selected Date Events List */}
+        {/* Selected Date Events List with Delete Button */}
         {combinedDayEvents.length === 0 ? (
           <div className="day-empty-box">
             <CalendarIcon size={30} />
@@ -636,6 +691,7 @@ export default function DayDetailsModal({ visible, selectedDate, events = [], on
           <div className="day-events-list">
             {combinedDayEvents.map((ev) => {
               const dotColor = ev.status?.rawHex || '#3b82f6';
+              const isDeleting = deletingId === ev.id;
               return (
                 <div key={ev.id} className="day-event-card">
                   <span
@@ -647,6 +703,16 @@ export default function DayDetailsModal({ visible, selectedDate, events = [], on
                     <div className="day-event-title">{ev.title}</div>
                     {ev.detail && <div className="day-event-detail">{ev.detail}</div>}
                   </div>
+                  <button
+                    type="button"
+                    className="day-event-delete-btn"
+                    onClick={() => handleDeleteEntry(ev)}
+                    disabled={isDeleting}
+                    title={copy.deleteTooltip}
+                    aria-label={copy.deleteTooltip}
+                  >
+                    <Trash2 size={15} />
+                  </button>
                 </div>
               );
             })}
