@@ -1,21 +1,55 @@
+/* =========================================================
+   SmartCalendar.css — Laptop & Mobile Responsive Styles
+   ========================================================= */
+
+.calendar-card {
+  width: 100%;
+  max-width: 100%;
+  padding: 18px;
+  border-radius: 16px;
+  border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.25));
+  background: var(--bg-card, rgba(255, 255, 255, 0.04));
+  box-sizing: border-box;
+  overflow: hidden;
+  margin-bottom: 18px;
+}
+
 /* 3 Dropdowns Row (Month, Year, Search) */
 .calendar-dropdown-row {
   display: grid !important;
   grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-  gap: 8px !important;
+  gap: 12px !important;
   width: 100% !important;
-  margin-bottom: 12px !important;
+  margin-bottom: 14px !important;
 }
 
 .calendar-dropdown-group {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
   min-width: 0 !important;
   width: 100% !important;
+}
+
+.calendar-dropdown-label {
+  font-size: 12px;
+  font-weight: 600;
+  opacity: 0.78;
 }
 
 .calendar-select-box {
   width: 100% !important;
   min-width: 0 !important;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.35));
+  background: var(--bg-secondary, rgba(148, 163, 184, 0.1));
+  color: var(--text-primary, inherit);
+  font-size: 13px;
+  font-weight: 600;
   text-overflow: ellipsis;
+  cursor: pointer;
+  outline: none;
 }
 
 /* Manual Search Box */
@@ -23,11 +57,11 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 8px 12px;
-  margin-bottom: 12px;
+  padding: 9px 12px;
+  margin-bottom: 14px;
   border-radius: 12px;
   border: 1px solid rgba(59, 130, 246, 0.45);
-  background: rgba(148, 163, 184, 0.1);
+  background: var(--bg-secondary, rgba(148, 163, 184, 0.1));
 }
 
 .manual-search-icon {
@@ -41,7 +75,7 @@
   border: none;
   outline: none;
   background: transparent;
-  color: inherit;
+  color: var(--text-primary, inherit);
   font-size: 13px;
 }
 
@@ -57,15 +91,121 @@
   padding: 2px;
 }
 
+/* Calendar Header (< Month Year >) */
+.calendar-header {
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 10px !important;
+  width: 100% !important;
+  margin-bottom: 12px !important;
+}
+
+.calendar-nav-btn {
+  flex: 0 0 auto !important;
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 10px;
+  border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.3));
+  background: var(--bg-secondary, rgba(148, 163, 184, 0.1));
+  color: var(--text-primary, inherit);
+  display: inline-flex !important;
+  align-items: center !important;
+  justify-content: center !important;
+  padding: 0 !important;
+  margin: 0 !important;
+  cursor: pointer;
+}
+
+.calendar-month-title {
+  flex: 1 1 auto !important;
+  text-align: center !important;
+  margin: 0 !important;
+  font-size: 17px !important;
+  font-weight: 700 !important;
+  white-space: nowrap !important;
+}
+
+/* 7-Column Weekdays & Days Grid (Laptop + Phone Rendukkum) */
+.calendar-weekdays,
+.calendar-grid {
+  display: grid !important;
+  grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  box-sizing: border-box !important;
+}
+
+.calendar-weekdays {
+  margin-bottom: 8px !important;
+}
+
+.weekday-label {
+  width: 100% !important;
+  min-width: 0 !important;
+  text-align: center !important;
+  font-size: 12.5px !important;
+  font-weight: 700 !important;
+  color: var(--accent-primary, #2563eb);
+  padding: 4px 0 !important;
+}
+
+/* Laptop / Desktop Day Cells */
+.calendar-day,
+.calendar-day-empty {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: 100% !important;
+  height: 52px !important;
+  padding: 4px !important;
+  margin: 0 !important;
+  border-radius: 10px !important;
+  display: flex !important;
+  flex-direction: column !important;
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 4px !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  box-sizing: border-box !important;
+}
+
+.calendar-day {
+  border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.28));
+  background: var(--bg-secondary, rgba(148, 163, 184, 0.08));
+  color: var(--text-primary, inherit);
+  cursor: pointer;
+  transition: transform 0.15s ease, border-color 0.15s ease;
+}
+
+.calendar-day:hover {
+  border-color: var(--accent-primary, #3b82f6);
+  transform: translateY(-1px);
+}
+
+.calendar-day.today {
+  border: 2px solid var(--accent-primary, #2563eb) !important;
+  font-weight: 800 !important;
+}
+
 .calendar-day.dimmed-day {
   opacity: 0.36;
+}
+
+.traffic-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  flex-shrink: 0;
 }
 
 /* Search / Module Results List */
 .category-results-panel {
   margin-top: 14px;
   padding-top: 12px;
-  border-top: 1px solid rgba(148, 163, 184, 0.25);
+  border-top: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.25));
 }
 
 .category-results-header {
@@ -87,7 +227,7 @@
   gap: 4px;
   padding: 4px 10px;
   border-radius: 999px;
-  border: 1px solid rgba(148, 163, 184, 0.35);
+  border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.35));
   background: transparent;
   color: inherit;
   font-size: 12px;
@@ -115,8 +255,8 @@
   gap: 10px;
   padding: 10px 12px;
   border-radius: 12px;
-  border: 1px solid rgba(148, 163, 184, 0.25);
-  background: rgba(148, 163, 184, 0.08);
+  border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.25));
+  background: var(--bg-secondary, rgba(148, 163, 184, 0.08));
   color: inherit;
   text-align: left;
   cursor: pointer;
@@ -155,14 +295,12 @@
   opacity: 0.78;
 }
 
-/* Mobile Responsive Fix */
+/* =========================================================
+   Mobile Screen Adjustments (<= 640px)
+   ========================================================= */
 @media (max-width: 640px) {
   .calendar-card {
-    width: 100% !important;
-    max-width: 100% !important;
     padding: 14px 10px !important;
-    box-sizing: border-box !important;
-    overflow: hidden !important;
   }
 
   .calendar-dropdown-row {
@@ -174,21 +312,22 @@
     padding: 7px 4px !important;
   }
 
-  .calendar-weekdays,
-  .calendar-grid {
-    display: grid !important;
-    grid-template-columns: repeat(7, minmax(0, 1fr)) !important;
-    gap: 4px !important;
-    width: 100% !important;
-    max-width: 100% !important;
+  .calendar-nav-btn {
+    width: 32px !important;
+    height: 32px !important;
   }
 
-  .weekday-label,
-  .calendar-day,
-  .calendar-day-empty {
-    width: 100% !important;
-    min-width: 0 !important;
-    max-width: 100% !important;
+  .calendar-month-title {
+    font-size: 15.5px !important;
+  }
+
+  .calendar-weekdays,
+  .calendar-grid {
+    gap: 4px !important;
+  }
+
+  .weekday-label {
+    font-size: 11px !important;
   }
 
   .calendar-day,
@@ -196,40 +335,13 @@
     height: auto !important;
     aspect-ratio: 1 / 1 !important;
     padding: 0 !important;
+    border-radius: 8px !important;
     font-size: 13px !important;
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: center !important;
-    justify-content: center !important;
+    gap: 2px !important;
   }
-}
-/* Left & Right Arrow Alignment in Calendar Header */
-.calendar-header {
-  display: flex !important;
-  flex-direction: row !important;
-  align-items: center !important;
-  justify-content: space-between !important;
-  gap: 8px !important;
-  width: 100% !important;
-  margin-bottom: 12px !important;
-}
 
-.calendar-nav-btn {
-  flex: 0 0 auto !important;
-  width: 34px !important;
-  height: 34px !important;
-  display: inline-flex !important;
-  align-items: center !important;
-  justify-content: center !important;
-  padding: 0 !important;
-  margin: 0 !important;
-}
-
-.calendar-month-title {
-  flex: 1 1 auto !important;
-  text-align: center !important;
-  margin: 0 !important;
-  font-size: 16px !important;
-  font-weight: 700 !important;
-  white-space: nowrap !important;
+  .traffic-dot {
+    width: 5px;
+    height: 5px;
+  }
 }
