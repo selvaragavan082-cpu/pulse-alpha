@@ -52,3 +52,5 @@ app.listen(PORT, () => {
 });
 const filesRouter = require('./routes/files');
 app.use('/api/files', filesRouter);
+const aiHealthRouter = require('./routes/aiHealth');
+app.use('/api/ai/health', aiHealthRouter);
