@@ -345,3 +345,25 @@
     height: 5px;
   }
 }
+/* Fix Dropdown Options Visibility in Dark Mode & Light Mode */
+.calendar-select-box {
+  color-scheme: dark;
+}
+
+.calendar-select-box option {
+  background-color: #1e293b !important;
+  color: #f8fafc !important;
+}
+
+[data-theme='light'] .calendar-select-box,
+.light-theme .calendar-select-box,
+.light .calendar-select-box {
+  color-scheme: light;
+}
+
+[data-theme='light'] .calendar-select-box option,
+.light-theme .calendar-select-box option,
+.light .calendar-select-box option {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+}
