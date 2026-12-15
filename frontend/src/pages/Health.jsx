@@ -17,25 +17,28 @@ import {
   BellRing,
   Clock,
   Volume2,
+  AlarmClock,
+  StopCircle,
+  RotateCcw,
 } from 'lucide-react';
 import { useLifeData } from '../context/LifeDataContext';
 import { useLanguage } from '../context/LanguageContext';
 import { formatDateKey } from '../utils/dateHelpers';
 
 const RENDER_BACKEND_URL = 'https://pulse-alpha-z67o.onrender.com';
-const TIMERS_STORAGE_KEY = 'pulse_ai_health_timers_v1';
+const ALARMS_STORAGE_KEY = 'pulse_health_alarms_v2';
 
 const HEALTH_TEXT = {
   en: {
     back: 'Back',
-    pageTitle: 'Health & Diet AI',
-    pageSub: 'Speak or type in English, Tamil, or Tanglish — AI sets your diet & timed reminders',
+    pageTitle: 'Health, Diet AI & Food Alarm',
+    pageSub: 'Speak with Mic or type — AI & manual alarms remind you exactly when and what to eat',
     dateLabel: 'Date',
-    issueLabel: 'Health Note / Goal (Type or Use Mic)',
-    issuePlaceholder: 'e.g., "kalaila tired ah iruku", "late night coding", "cold & throat pain"...',
+    issueLabel: 'Health Note / Goal (Type or Tap Mic to Speak)',
+    issuePlaceholder: 'e.g., "kalaila tired ah iruku", "kachal", "night coding"...',
     askAiBtn: 'Ask AI',
     askingAiBtn: 'AI Thinking...',
-    micStart: 'Speak',
+    micStart: 'Mic',
     micStop: 'Listening...',
     dietLabel: 'Diet Plan',
     dietPlaceholder: 'Morning, lunch & dinner plan (auto-filled by AI)...',
@@ -43,16 +46,28 @@ const HEALTH_TEXT = {
     saveBtn: 'Save Health Log',
     savingBtn: 'Saving...',
     aiTipsTitle: 'AI Wellness & Food Guide',
-    doLabel: 'Recommended Habits & Foods',
+    doLabel: 'Recommended Foods & Habits',
     avoidLabel: 'Things to Avoid',
-    aiDisclaimer: 'General wellness & diet planning only — consult a doctor for medical issues.',
-    timersTitle: 'AI Auto-Set Timers & Notifications',
-    timersSub: 'AI automatically sets reminders for your meals, water & rest',
+    aiDisclaimer: 'General diet & wellness guidance only — consult a doctor for medical issues.',
+    alarmSectionTitle: 'Meal & Medicine Alarm Setter',
+    alarmSectionSub: 'Set Date, Hour, Minute & AM/PM — rings alarm & shows what to eat on time',
     notifOn: 'Notifications ON',
     notifTurnOn: 'Turn ON Notifications',
-    notifBlocked: 'Notifications Blocked (Enable in Browser)',
-    testAlertBtn: 'Test Alert',
-    noTimersMsg: 'Ask AI above — it will automatically set timed reminders here!',
+    notifBlocked: 'Notifications Blocked',
+    testAlarmBtn: 'Test Alarm Screen',
+    alarmWhatLabel: 'What to Eat / Drink / Do (Type or Speak)',
+    alarmWhatPlaceholder: 'e.g., Idli & Sambar sapdanum, Drink 1 glass warm water...',
+    alarmDateLabel: 'Date / Day',
+    alarmHourLabel: 'Hour',
+    alarmMinLabel: 'Min',
+    alarmAmPmLabel: 'AM / PM',
+    addAlarmBtn: 'Set Alarm',
+    noAlarmsMsg: 'No alarms set yet. Set one above or click Ask AI to auto-schedule!',
+    alarmRingingBadge: 'ALARM RINGING NOW',
+    alarmTimeNowLabel: 'Current Time',
+    alarmEatPrompt: 'இப்போ இந்த டைம் ஆகுது — நீங்க இதை சாப்பிடணும் / செய்யணும்:',
+    stopAlarmBtn: 'Stop Alarm',
+    snoozeAlarmBtn: 'Snooze 5 Mins',
     weeklyTitle: '7-Day AI Health & Sleep Coach',
     weeklySub: 'Get personalized insights from your recent health & sleep logs',
     weeklyBtn: 'Analyze Last 7 Days',
@@ -63,14 +78,14 @@ const HEALTH_TEXT = {
   },
   ta: {
     back: 'பின்செல்',
-    pageTitle: 'ஹெல்த் & டயட் AI',
-    pageSub: 'Tanglish, தமிழ் அல்லது English-ல் பேசலாம் / டைப் பண்ணலாம் — AI தானாக டைமர் செட் பண்ணும்',
+    pageTitle: 'ஹெல்த், டயட் AI & உணவு அலாரம்',
+    pageSub: 'டைப் பண்ண முடியலன்னா மைக்ல பேசுங்க — சரியான நேரத்துக்கு அலாரம் அடிச்சு என்ன சாப்பிடணும்னு காட்டும்',
     dateLabel: 'தேதி',
-    issueLabel: 'உடல்நிலை குறிப்பு / இலக்கு (டைப் அல்லது மைக்)',
-    issuePlaceholder: 'உதா: "kalaila romba tired ah iruku", "night coding", "சளி இருமல்"...',
+    issueLabel: 'உடல்நிலை குறிப்பு (டைப் அல்லது மைக் அழுத்தி பேசுங்க)',
+    issuePlaceholder: 'உதா: "kalaila tired ah iruku", "காய்ச்சல்", "சளி இருமல்"...',
     askAiBtn: 'Ask AI',
     askingAiBtn: 'AI யோசிக்கிறது...',
-    micStart: 'பேசு (Mic)',
+    micStart: 'மைக் (Mic)',
     micStop: 'கேட்கிறது...',
     dietLabel: 'டயட் பிளான் (Diet Plan)',
     dietPlaceholder: 'காலை, மதியம், இரவு உணவுத் திட்டம் (AI தானாக நிரப்பும்)...',
@@ -78,16 +93,28 @@ const HEALTH_TEXT = {
     saveBtn: 'ஹெல்த் பதிவை சேமி',
     savingBtn: 'சேமிக்கிறது...',
     aiTipsTitle: 'AI உணவு & ஆரோக்கிய வழிகாட்டி',
-    doLabel: 'செய்ய வேண்டியவை & உணவுகள்',
+    doLabel: 'சாப்பிட வேண்டியவை & பழக்கங்கள்',
     avoidLabel: 'தவிர்க்க வேண்டியவை',
     aiDisclaimer: 'இது பொதுவான உணவு மற்றும் ஆரோக்கிய திட்டமிடலுக்கு மட்டுமே — உடல்நலப் பிரச்சனைகளுக்கு மருத்துவரை அணுகவும்.',
-    timersTitle: 'AI செட் செய்த டைமர்கள் & நோட்டிபிகேஷன்',
-    timersSub: 'உணவு, தண்ணீர் & ஓய்வுக்கான டைமரை AI தானாக செட் பண்ணும்',
+    alarmSectionTitle: 'உணவு & தண்ணீர் அலாரம் (Alarm)',
+    alarmSectionSub: 'Date, Hour, Minute & AM/PM செட் பண்ணுங்க — அந்த டைமுக்கு அலாரம் அடிக்கும்',
     notifOn: 'Notifications ON',
     notifTurnOn: 'Turn ON Notifications',
-    notifBlocked: 'Notifications Blocked (Browser Settings-ல் ஆன் செய்யவும்)',
-    testAlertBtn: 'Test Alert',
-    noTimersMsg: 'மேல Ask AI அழுத்துங்க — உங்களுக்கான டைமர்களை AI தானாக இங்கே செட் பண்ணும்!',
+    notifBlocked: 'Notifications Blocked',
+    testAlarmBtn: 'Test Alarm',
+    alarmWhatLabel: 'என்ன சாப்பிடணும் / குடிக்கணும் (டைப் அல்லது மைக்)',
+    alarmWhatPlaceholder: 'உதா: காலை டிபன் இட்லி சாப்பிடணும், வெந்நீர் குடிக்கணும்...',
+    alarmDateLabel: 'தேதி / நாள்',
+    alarmHourLabel: 'மணி (Hour)',
+    alarmMinLabel: 'நிமிடம் (Min)',
+    alarmAmPmLabel: 'AM / PM',
+    addAlarmBtn: 'அலாரம் செட் செய்',
+    noAlarmsMsg: 'இன்னும் அலாரம் எதுவும் செட் பண்ணல. மேல செட் பண்ணுங்க அல்லது Ask AI அழுத்துங்க!',
+    alarmRingingBadge: 'அலாரம் அடிக்கிறது!',
+    alarmTimeNowLabel: 'இப்போது நேரம்',
+    alarmEatPrompt: 'இப்போ இந்த டைம் ஆகுது — நீங்க இதை சாப்பிடணும்:',
+    stopAlarmBtn: 'அலாரம் நிறுத்து (Stop)',
+    snoozeAlarmBtn: '5 நிமிடம் கழித்து (Snooze)',
     weeklyTitle: '7-நாள் AI ஹெல்த் & தூக்க ரிப்போர்ட்',
     weeklySub: 'உங்க சமீபத்திய Health & Sleep பதிவுகளை AI ஆய்வு செய்யும்',
     weeklyBtn: '7 நாட்களை ஆய்வு செய்',
@@ -98,14 +125,14 @@ const HEALTH_TEXT = {
   },
   hi: {
     back: 'वापस',
-    pageTitle: 'हेल्थ और डाइट AI',
-    pageSub: 'बोलें या लिखें — AI अपने आप डाइट और टाइमर रिमाइंडर सेट करेगा',
+    pageTitle: 'हेल्थ, डाइट AI और फ़ूड अलार्म',
+    pageSub: 'बोलें या लिखें — सही समय पर अलार्म बजेगा और बताएगा कि क्या खाना है',
     dateLabel: 'तारीख',
-    issueLabel: 'स्वास्थ्य नोट / लक्ष्य (लिखें या बोलें)',
-    issuePlaceholder: 'जैसे: "thakan lag rahi hai", "late night coding", "cold"...',
+    issueLabel: 'स्वास्थ्य नोट (लिखें या माइक से बोलें)',
+    issuePlaceholder: 'जैसे: "thakan lag rahi hai", "bukhar", "cold"...',
     askAiBtn: 'Ask AI',
     askingAiBtn: 'AI सोच रहा है...',
-    micStart: 'बोलें',
+    micStart: 'माइक',
     micStop: 'सुन रहा है...',
     dietLabel: 'डाइट प्लान',
     dietPlaceholder: 'सुबह, दोपहर और रात का भोजन प्लान...',
@@ -113,16 +140,28 @@ const HEALTH_TEXT = {
     saveBtn: 'हेल्थ लॉग सेव करें',
     savingBtn: 'सेव हो रहा है...',
     aiTipsTitle: 'AI वेलनेस और भोजन गाइड',
-    doLabel: 'क्या करें और खाएं',
+    doLabel: 'क्या खाएं और करें',
     avoidLabel: 'किन चीजों से बचें',
     aiDisclaimer: 'केवल सामान्य वेलनेस योजना के लिए — चिकित्सा सलाह के लिए डॉक्टर से मिलें।',
-    timersTitle: 'AI ऑटो-टाइमर और नोटिफिकेशन',
-    timersSub: 'भोजन और पानी के लिए AI द्वारा सेट किए गए रिमाइंडर',
+    alarmSectionTitle: 'भोजन और पानी अलार्म सेट करें',
+    alarmSectionSub: 'Date, Hour, Minute और AM/PM चुनें — समय पर अलार्म बजेगा',
     notifOn: 'Notifications ON',
     notifTurnOn: 'Turn ON Notifications',
     notifBlocked: 'Notifications Blocked',
-    testAlertBtn: 'Test Alert',
-    noTimersMsg: 'ऊपर Ask AI दबाएं — AI अपने आप टाइमर सेट कर देगा!',
+    testAlarmBtn: 'Test Alarm',
+    alarmWhatLabel: 'क्या खाना / पीना है (लिखें या माइक दबाएं)',
+    alarmWhatPlaceholder: 'जैसे: नाश्ते में इडली खाएं, गर्म पानी पिएं...',
+    alarmDateLabel: 'तारीख / दिन',
+    alarmHourLabel: 'घंटा (Hour)',
+    alarmMinLabel: 'मिनट (Min)',
+    alarmAmPmLabel: 'AM / PM',
+    addAlarmBtn: 'अलार्म सेट करें',
+    noAlarmsMsg: 'अभी कोई अलार्म सेट नहीं है। ऊपर सेट करें या Ask AI दबाएं!',
+    alarmRingingBadge: 'अलार्म बज रहा है!',
+    alarmTimeNowLabel: 'अभी का समय',
+    alarmEatPrompt: 'अभी यह समय हो गया है — आपको यह खाना / करना है:',
+    stopAlarmBtn: 'अलार्म बंद करें (Stop)',
+    snoozeAlarmBtn: '5 मिनट बाद (Snooze)',
     weeklyTitle: '7-दिन AI हेल्थ और नींद कोच',
     weeklySub: 'अपने हाल के हेल्थ और नींद के लॉग से सुझाव पाएं',
     weeklyBtn: 'पिछले 7 दिनों का विश्लेषण करें',
@@ -132,6 +171,9 @@ const HEALTH_TEXT = {
     deleteTitle: 'हटाएं',
   },
 };
+
+const HOURS_12 = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
+const MINUTES_60 = Array.from({ length: 60 }, (_, i) => String(i).padStart(2, '0'));
 
 function getBackendOrigin() {
   const raw =
@@ -150,46 +192,96 @@ function safeTodayKey() {
   ).padStart(2, '0')}`;
 }
 
-function getCurrentHHMM() {
-  const now = new Date();
-  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+function getDayName(dateStr, lang = 'en') {
+  if (!dateStr) return '';
+  const parts = dateStr.split('-').map(Number);
+  if (parts.length !== 3) return '';
+  const dt = new Date(parts[0], parts[1] - 1, parts[2]);
+  if (Number.isNaN(dt.getTime())) return '';
+  const locale = lang === 'ta' ? 'ta-IN' : lang === 'hi' ? 'hi-IN' : 'en-US';
+  return dt.toLocaleDateString(locale, { weekday: 'long' });
 }
 
-function format12Hour(hhmm) {
+function to24Hour(hour12, minute, ampm) {
+  let h = parseInt(hour12, 10);
+  if (Number.isNaN(h)) h = 12;
+  if (ampm === 'PM' && h !== 12) h += 12;
+  if (ampm === 'AM' && h === 12) h = 0;
+  return `${String(h).padStart(2, '0')}:${String(minute).padStart(2, '0')}`;
+}
+
+function from24Hour(hhmm) {
   const [hStr, mStr] = String(hhmm || '09:00').split(':');
-  const h = Number(hStr);
-  if (Number.isNaN(h)) return hhmm;
-  const suffix = h >= 12 ? 'PM' : 'AM';
-  const hour12 = h % 12 === 0 ? 12 : h % 12;
-  return `${hour12}:${mStr || '00'} ${suffix}`;
+  let h = parseInt(hStr, 10);
+  if (Number.isNaN(h)) h = 9;
+  const ampm = h >= 12 ? 'PM' : 'AM';
+  const h12 = h % 12 === 0 ? 12 : h % 12;
+  return {
+    hour: String(h12).padStart(2, '0'),
+    minute: String(parseInt(mStr, 10) || 0).padStart(2, '0'),
+    ampm,
+  };
 }
 
-function playGentleChime() {
+function getCurrentClockParts() {
+  const now = new Date();
+  const hh = String(now.getHours()).padStart(2, '0');
+  const mm = String(now.getMinutes()).padStart(2, '0');
+  const ss = String(now.getSeconds()).padStart(2, '0');
+  const { hour, minute, ampm } = from24Hour(`${hh}:${mm}`);
+  return {
+    dateKey: safeTodayKey(),
+    hhmm24: `${hh}:${mm}`,
+    display12: `${hour}:${minute} ${ampm}`,
+    displayWithSec: `${hour}:${minute}:${ss} ${ampm}`,
+  };
+}
+
+// Plays one burst of an unmistakable alarm ringtone
+function playAlarmRingBurst() {
   try {
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
     if (!AudioCtx) return;
     const ctx = new AudioCtx();
-    const notes = [523.25, 659.25, 783.99];
-    notes.forEach((freq, i) => {
+    const pattern = [
+      { freq: 880, delay: 0.0, dur: 0.14 },
+      { freq: 1108.73, delay: 0.16, dur: 0.14 },
+      { freq: 880, delay: 0.32, dur: 0.14 },
+      { freq: 1108.73, delay: 0.48, dur: 0.24 },
+    ];
+    pattern.forEach(({ freq, delay, dur }) => {
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
-      osc.type = 'sine';
+      osc.type = 'triangle';
       osc.frequency.value = freq;
-      gain.gain.setValueAtTime(0.001, ctx.currentTime + i * 0.14);
-      gain.gain.exponentialRampToValueAtTime(0.18, ctx.currentTime + i * 0.14 + 0.04);
-      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + i * 0.14 + 0.35);
+      gain.gain.setValueAtTime(0.001, ctx.currentTime + delay);
+      gain.gain.exponentialRampToValueAtTime(0.32, ctx.currentTime + delay + 0.03);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + delay + dur);
       osc.connect(gain);
       gain.connect(ctx.destination);
-      osc.start(ctx.currentTime + i * 0.14);
-      osc.stop(ctx.currentTime + i * 0.14 + 0.38);
+      osc.start(ctx.currentTime + delay);
+      osc.stop(ctx.currentTime + delay + dur + 0.03);
     });
   } catch {
-    // Ignore audio autoplay blocks
+    // Ignore autoplay restriction before user interaction
   }
 }
 
-async function triggerSystemNotification(title, body) {
-  playGentleChime();
+function speakAlarmAnnouncement(timeStr, message) {
+  try {
+    if (typeof window === 'undefined' || !('speechSynthesis' in window)) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(
+      `Time is ${timeStr}. ${message}`
+    );
+    utter.rate = 0.95;
+    window.speechSynthesis.speak(utter);
+  } catch {
+    // Ignore speech synthesis errors
+  }
+}
+
+async function sendSystemAlarmNotification(title, body) {
   if (typeof window === 'undefined' || !('Notification' in window)) return;
   if (Notification.permission !== 'granted') return;
 
@@ -201,14 +293,15 @@ async function triggerSystemNotification(title, body) {
           body,
           icon: '/logo.png',
           badge: '/logo.png',
-          vibrate: [200, 100, 200],
+          vibrate: [300, 150, 300, 150, 300],
+          requireInteraction: true,
         });
         return;
       }
     }
     new Notification(title, { body, icon: '/logo.png' });
   } catch {
-    // Fallback handled by in-app alert banner
+    // In-app full-screen modal handles visual alert
   }
 }
 
@@ -220,14 +313,15 @@ export default function Health({ onBack }) {
   const activeLang = language || preferredLang || 'en';
   const copy = HEALTH_TEXT[activeLang] || HEALTH_TEXT.en;
 
+  // Health Log Form States
   const [date, setDate] = useState(() => safeTodayKey());
   const [issueText, setIssueText] = useState('');
   const [dietPlan, setDietPlan] = useState('');
   const [waterTarget, setWaterTarget] = useState('2.5');
   const [saving, setSaving] = useState(false);
 
-  // Voice Mic States
-  const [isListening, setIsListening] = useState(false);
+  // Voice Mic States ('issue' | 'alarm' | null)
+  const [listeningTarget, setListeningTarget] = useState(null);
   const [micLang, setMicLang] = useState('en-IN');
   const recognitionRef = useRef(null);
 
@@ -236,70 +330,115 @@ export default function Health({ onBack }) {
   const [aiError, setAiError] = useState('');
   const [aiGuide, setAiGuide] = useState(null);
 
-  // Timers & Notifications States
-  const [timers, setTimers] = useState(() => {
+  // Custom Alarm Setter States (Date + Hour + Minute + AM/PM + What to Eat)
+  const defaultNextMin = useMemo(() => {
+    const d = new Date(Date.now() + 2 * 60 * 1000);
+    return from24Hour(
+      `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`
+    );
+  }, []);
+
+  const [alarmDate, setAlarmDate] = useState(() => safeTodayKey());
+  const [alarmHour, setAlarmHour] = useState(defaultNextMin.hour);
+  const [alarmMinute, setAlarmMinute] = useState(defaultNextMin.minute);
+  const [alarmAmPm, setAlarmAmPm] = useState(defaultNextMin.ampm);
+  const [alarmMessage, setAlarmMessage] = useState('');
+
+  // Saved Alarms List
+  const [alarms, setAlarms] = useState(() => {
     try {
-      const saved = localStorage.getItem(TIMERS_STORAGE_KEY);
+      const saved = localStorage.getItem(ALARMS_STORAGE_KEY);
       return saved ? JSON.parse(saved) : [];
     } catch {
       return [];
     }
   });
+
+  // Active Ringing Alarm Modal State
+  const [ringingAlarm, setRingingAlarm] = useState(null);
+  const [liveClock, setLiveClock] = useState(() => getCurrentClockParts());
+
   const [notifPermission, setNotifPermission] = useState(() =>
     typeof window !== 'undefined' && 'Notification' in window
       ? Notification.permission
       : 'default'
   );
-  const [activeAlertBanner, setActiveAlertBanner] = useState(null);
 
   // Weekly Summary States
   const [weeklyLoading, setWeeklyLoading] = useState(false);
   const [weeklySummary, setWeeklySummary] = useState('');
 
-  // Persist AI Timers to localStorage
+  // Persist alarms to localStorage
   useEffect(() => {
     try {
-      localStorage.setItem(TIMERS_STORAGE_KEY, JSON.stringify(timers));
+      localStorage.setItem(ALARMS_STORAGE_KEY, JSON.stringify(alarms));
     } catch {
-      // Ignore storage quota errors
+      // Ignore quota errors
     }
-  }, [timers]);
+  }, [alarms]);
 
-  // Background Timer Checker (Runs every 10 seconds to fire notifications on time)
+  // Continuous Alarm Ringtone Loop while ringingAlarm modal is open
   useEffect(() => {
-    const checkTimers = () => {
-      const currentHHMM = getCurrentHHMM();
-      const todayStr = safeTodayKey();
+    if (!ringingAlarm) return undefined;
+    playAlarmRingBurst();
+    speakAlarmAnnouncement(ringingAlarm.displayTime, ringingAlarm.title);
 
-      setTimers((prevTimers) => {
+    const ringInterval = setInterval(() => {
+      playAlarmRingBurst();
+    }, 2200);
+
+    return () => {
+      clearInterval(ringInterval);
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window) {
+        window.speechSynthesis.cancel();
+      }
+    };
+  }, [ringingAlarm]);
+
+  // Live 1-second Clock & Alarm Trigger Engine
+  useEffect(() => {
+    const tick = () => {
+      const nowParts = getCurrentClockParts();
+      setLiveClock(nowParts);
+
+      setAlarms((prev) => {
         let changed = false;
-        const updated = prevTimers.map((t) => {
+        const updated = prev.map((al) => {
+          const targetDate = al.date || nowParts.dateKey;
+          const target24 = to24Hour(al.hour, al.minute, al.ampm);
+          const triggerKey = `${nowParts.dateKey}_${nowParts.hhmm24}`;
+
           if (
-            t.enabled &&
-            t.time === currentHHMM &&
-            t.lastTriggeredDate !== todayStr
+            al.enabled &&
+            targetDate === nowParts.dateKey &&
+            target24 === nowParts.hhmm24 &&
+            al.lastTriggeredKey !== triggerKey
           ) {
             changed = true;
-            triggerSystemNotification(
-              `PulseAlpha Reminder • ${format12Hour(t.time)}`,
-              t.title
+            const displayTime = `${al.hour}:${al.minute} ${al.ampm}`;
+            sendSystemAlarmNotification(
+              `⏰ PulseAlpha Alarm (${displayTime})`,
+              al.title
             );
-            setActiveAlertBanner({
-              time: format12Hour(t.time),
-              title: t.title,
+            setRingingAlarm({
+              id: al.id,
+              date: targetDate,
+              dayName: getDayName(targetDate, activeLang),
+              displayTime,
+              title: al.title,
             });
-            return { ...t, lastTriggeredDate: todayStr };
+            return { ...al, lastTriggeredKey: triggerKey };
           }
-          return t;
+          return al;
         });
-        return changed ? updated : prevTimers;
+        return changed ? updated : prev;
       });
     };
 
-    checkTimers();
-    const interval = setInterval(checkTimers, 10000);
-    return () => clearInterval(interval);
-  }, []);
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [activeLang]);
 
   const sortedLogs = useMemo(() => {
     return [...(Array.isArray(healthLogs) ? healthLogs : [])].sort((a, b) =>
@@ -315,11 +454,83 @@ export default function Health({ onBack }) {
     const perm = await Notification.requestPermission();
     setNotifPermission(perm);
     if (perm === 'granted') {
-      triggerSystemNotification(
-        'PulseAlpha Notifications ON 🔔',
-        'AI health & meal timers will notify you right on time!'
+      sendSystemAlarmNotification(
+        'PulseAlpha Alarm Notifications ON 🔔',
+        'Your meal & medicine alarms will ring and notify you right on time!'
       );
     }
+  };
+
+  // Start / Stop Voice Mic for either 'issue' or 'alarm'
+  const startVoiceMic = (target) => {
+    const SpeechRecognition =
+      window.SpeechRecognition || window.webkitSpeechRecognition;
+
+    if (!SpeechRecognition) {
+      setAiError('Voice input is not supported in this browser. Please use Chrome.');
+      return;
+    }
+
+    if (listeningTarget && recognitionRef.current) {
+      recognitionRef.current.stop();
+      setListeningTarget(null);
+      if (listeningTarget === target) return;
+    }
+
+    setAiError('');
+    const recognition = new SpeechRecognition();
+    recognition.lang = micLang;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+
+    let finalTranscript = '';
+
+    recognition.onstart = () => {
+      setListeningTarget(target);
+    };
+
+    recognition.onresult = (event) => {
+      let interim = '';
+      for (let i = event.resultIndex; i < event.results.length; i += 1) {
+        const piece = event.results[i][0].transcript;
+        if (event.results[i].isFinal) {
+          finalTranscript += piece;
+        } else {
+          interim += piece;
+        }
+      }
+      const text = (finalTranscript || interim).trim();
+      if (!text) return;
+
+      if (target === 'issue') {
+        setIssueText(text);
+      } else {
+        setAlarmMessage(text);
+      }
+    };
+
+    recognition.onerror = (event) => {
+      setListeningTarget(null);
+      if (event.error !== 'no-speech' && event.error !== 'aborted') {
+        setAiError(`Mic error: ${event.error}. Please allow microphone access.`);
+      }
+    };
+
+    recognition.onend = () => {
+      setListeningTarget(null);
+      const spoken = finalTranscript.trim();
+      if (!spoken) return;
+
+      if (target === 'issue') {
+        setIssueText(spoken);
+        handleAskAI(spoken);
+      } else {
+        setAlarmMessage(spoken);
+      }
+    };
+
+    recognitionRef.current = recognition;
+    recognition.start();
   };
 
   const handleAskAI = async (overrideText) => {
@@ -344,7 +555,7 @@ export default function Health({ onBack }) {
           issueText: cleanIssue,
           currentDiet: dietPlan.trim(),
           language: activeLang,
-          currentTime: getCurrentHHMM(),
+          currentTime: liveClock.hhmm24,
         }),
       });
 
@@ -360,8 +571,23 @@ export default function Health({ onBack }) {
         avoidTips: data.avoidTips || [],
       });
 
+      // Convert AI reminders into Date + Hour + Minute + AM/PM alarms
       if (Array.isArray(data.reminders) && data.reminders.length > 0) {
-        setTimers(data.reminders);
+        const aiAlarms = data.reminders.map((rem, idx) => {
+          const { hour, minute, ampm } = from24Hour(rem.time);
+          return {
+            id: `ai-alarm-${Date.now()}-${idx}`,
+            date: date || safeTodayKey(),
+            hour,
+            minute,
+            ampm,
+            title: rem.title,
+            enabled: true,
+            source: 'AI',
+            lastTriggeredKey: '',
+          };
+        });
+        setAlarms((prev) => [...aiAlarms, ...prev.filter((a) => a.source !== 'AI')]);
       }
     } catch (err) {
       setAiError(err.message || 'Could not reach AI service.');
@@ -370,86 +596,64 @@ export default function Health({ onBack }) {
     }
   };
 
-  // Voice Speech-to-Text Mic Handler (Supports Tanglish, Tamil & English)
-  const toggleMicListening = () => {
-    const SpeechRecognition =
-      window.SpeechRecognition || window.webkitSpeechRecognition;
+  const handleAddManualAlarm = (e) => {
+    e.preventDefault();
+    const cleanMsg = alarmMessage.trim();
+    if (!cleanMsg) return;
 
-    if (!SpeechRecognition) {
-      setAiError('Voice input is not supported in this browser. Try Chrome on Android or Desktop.');
-      return;
-    }
-
-    if (isListening && recognitionRef.current) {
-      recognitionRef.current.stop();
-      setIsListening(false);
-      return;
-    }
-
-    setAiError('');
-    const recognition = new SpeechRecognition();
-    recognition.lang = micLang;
-    recognition.interimResults = true;
-    recognition.maxAlternatives = 1;
-
-    let finalTranscript = '';
-
-    recognition.onstart = () => {
-      setIsListening(true);
+    const newAlarm = {
+      id: `manual-alarm-${Date.now()}`,
+      date: alarmDate || safeTodayKey(),
+      hour: alarmHour,
+      minute: alarmMinute,
+      ampm: alarmAmPm,
+      title: cleanMsg,
+      enabled: true,
+      source: 'Manual',
+      lastTriggeredKey: '',
     };
 
-    recognition.onresult = (event) => {
-      let interim = '';
-      for (let i = event.resultIndex; i < event.results.length; i += 1) {
-        const piece = event.results[i][0].transcript;
-        if (event.results[i].isFinal) {
-          finalTranscript += piece;
-        } else {
-          interim += piece;
-        }
-      }
-      const combined = (finalTranscript || interim).trim();
-      if (combined) {
-        setIssueText(combined);
-      }
-    };
-
-    recognition.onerror = (event) => {
-      setIsListening(false);
-      if (event.error !== 'no-speech' && event.error !== 'aborted') {
-        setAiError(`Mic error: ${event.error}. Please allow microphone permission.`);
-      }
-    };
-
-    recognition.onend = () => {
-      setIsListening(false);
-      const spoken = finalTranscript.trim();
-      if (spoken) {
-        setIssueText(spoken);
-        handleAskAI(spoken);
-      }
-    };
-
-    recognitionRef.current = recognition;
-    recognition.start();
+    setAlarms((prev) => [newAlarm, ...prev]);
+    setAlarmMessage('');
   };
 
-  const toggleTimerEnabled = (id) => {
-    setTimers((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, enabled: !t.enabled } : t))
+  const handleSnoozeAlarm = () => {
+    if (!ringingAlarm) return;
+    const snoozeDt = new Date(Date.now() + 5 * 60 * 1000);
+    const { hour, minute, ampm } = from24Hour(
+      `${String(snoozeDt.getHours()).padStart(2, '0')}:${String(
+        snoozeDt.getMinutes()
+      ).padStart(2, '0')}`
     );
+    const snoozeDate = safeTodayKey();
+
+    setAlarms((prev) => [
+      {
+        id: `snooze-${Date.now()}`,
+        date: snoozeDate,
+        hour,
+        minute,
+        ampm,
+        title: `${ringingAlarm.title} (Snoozed)`,
+        enabled: true,
+        source: 'Snooze',
+        lastTriggeredKey: '',
+      },
+      ...prev,
+    ]);
+    setRingingAlarm(null);
   };
 
-  const updateTimerTime = (id, newTime) => {
-    setTimers((prev) =>
-      prev.map((t) =>
-        t.id === id ? { ...t, time: newTime, lastTriggeredDate: '' } : t
+  const toggleAlarmEnabled = (id) => {
+    setAlarms((prev) =>
+      prev.map((a) =>
+        a.id === id ? { ...a, enabled: !a.enabled, lastTriggeredKey: '' } : a
       )
     );
   };
 
-  const deleteTimer = (id) => {
-    setTimers((prev) => prev.filter((t) => t.id !== id));
+  const deleteAlarm = (id) => {
+    setAlarms((prev) => prev.filter((a) => a.id !== id));
   };
 
   const handleWeeklyAnalysis = async () => {
@@ -513,9 +717,9 @@ export default function Health({ onBack }) {
       <style>{`
         .health-ai-page {
           width: 100%;
-          max-width: 900px;
+          max-width: 920px;
           margin: 0 auto;
-          padding-bottom: 36px;
+          padding-bottom: 40px;
           box-sizing: border-box;
         }
 
@@ -546,26 +750,13 @@ export default function Health({ onBack }) {
           opacity: 0.78;
         }
 
-        /* Live In-App Timer Alert Banner */
-        .health-live-alert {
-          padding: 12px 16px;
-          margin-bottom: 14px;
-          border-radius: 14px;
-          border: 1.5px solid #f59e0b;
-          background: rgba(245, 158, 11, 0.16);
-          display: flex;
-          align-items: center;
-          justify-content: space-between;
-          gap: 10px;
-        }
-
         /* Form Card */
         .health-form-card {
           padding: 16px;
           border-radius: 16px;
           border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.28));
           background: var(--bg-card, rgba(255, 255, 255, 0.04));
-          margin-bottom: 16px;
+          margin-bottom: 18px;
           display: flex;
           flex-direction: column;
           gap: 12px;
@@ -590,7 +781,8 @@ export default function Health({ onBack }) {
         }
 
         .health-input,
-        .health-textarea {
+        .health-textarea,
+        .health-select {
           width: 100%;
           padding: 10px 12px;
           border-radius: 11px;
@@ -603,8 +795,14 @@ export default function Health({ onBack }) {
           font-family: inherit;
         }
 
+        .health-select option {
+          background-color: #1e293b;
+          color: #f8fafc;
+        }
+
         .health-input:focus,
-        .health-textarea:focus {
+        .health-textarea:focus,
+        .health-select:focus {
           border-color: #10b981;
         }
 
@@ -616,7 +814,7 @@ export default function Health({ onBack }) {
         }
 
         .health-issue-row .health-input {
-          flex: 1 1 210px;
+          flex: 1 1 200px;
         }
 
         .health-mic-group {
@@ -643,7 +841,7 @@ export default function Health({ onBack }) {
           gap: 5px;
           padding: 10px 13px;
           border-radius: 11px;
-          border: 1px solid rgba(59, 130, 246, 0.5);
+          border: 1px solid rgba(59, 130, 246, 0.55);
           background: rgba(59, 130, 246, 0.16);
           color: #3b82f6;
           font-size: 13px;
@@ -660,7 +858,7 @@ export default function Health({ onBack }) {
         }
 
         @keyframes micPulse {
-          0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.5); }
+          0%, 100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
           50% { box-shadow: 0 0 0 8px rgba(239, 68, 68, 0); }
         }
 
@@ -768,24 +966,38 @@ export default function Health({ onBack }) {
           cursor: not-allowed;
         }
 
-        /* AI Auto-Timers & Notifications Card */
-        .health-timers-card {
+        /* =========================================================
+           Dedicated Meal & Health Alarm Setter Card
+           ========================================================= */
+        .health-alarm-card {
           padding: 16px;
           border-radius: 16px;
-          border: 1px solid rgba(245, 158, 11, 0.4);
+          border: 1.5px solid rgba(245, 158, 11, 0.45);
           background: rgba(245, 158, 11, 0.07);
-          margin-bottom: 16px;
+          margin-bottom: 18px;
           display: flex;
           flex-direction: column;
-          gap: 12px;
+          gap: 14px;
         }
 
-        .health-timers-header {
+        .health-alarm-header {
           display: flex;
           align-items: center;
           justify-content: space-between;
           gap: 10px;
           flex-wrap: wrap;
+        }
+
+        .health-live-clock-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 5px 11px;
+          border-radius: 999px;
+          background: rgba(245, 158, 11, 0.18);
+          border: 1px solid rgba(245, 158, 11, 0.45);
+          font-size: 12.5px;
+          font-weight: 800;
         }
 
         .health-notif-actions {
@@ -818,65 +1030,262 @@ export default function Health({ onBack }) {
           display: inline-flex;
           align-items: center;
           gap: 5px;
-          padding: 8px 11px;
+          padding: 8px 12px;
           border-radius: 10px;
-          border: 1px solid rgba(148, 163, 184, 0.4);
-          background: transparent;
+          border: 1px solid rgba(245, 158, 11, 0.5);
+          background: rgba(245, 158, 11, 0.14);
           color: inherit;
           font-size: 12px;
           font-weight: 700;
           cursor: pointer;
         }
 
-        .health-timers-list {
+        /* Manual Alarm Creator Grid: Date + Hour + Min + AM/PM */
+        .alarm-setter-form {
+          padding: 12px;
+          border-radius: 12px;
+          border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.28));
+          background: var(--bg-card, rgba(255, 255, 255, 0.04));
+          display: flex;
+          flex-direction: column;
+          gap: 10px;
+        }
+
+        .alarm-time-grid {
+          display: grid;
+          grid-template-columns: 1.5fr 0.85fr 0.85fr 0.85fr;
+          gap: 8px;
+        }
+
+        .alarm-msg-row {
+          display: flex;
+          align-items: center;
+          gap: 8px;
+          flex-wrap: wrap;
+        }
+
+        .alarm-msg-row .health-input {
+          flex: 1 1 220px;
+        }
+
+        .alarm-add-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          padding: 10px 16px;
+          border-radius: 11px;
+          border: none;
+          background: #f59e0b;
+          color: #0f172a;
+          font-size: 13.5px;
+          font-weight: 800;
+          cursor: pointer;
+          white-space: nowrap;
+        }
+
+        .alarm-add-btn:disabled {
+          opacity: 0.5;
+          cursor: not-allowed;
+        }
+
+        /* Saved Alarms List */
+        .alarms-list {
           display: flex;
           flex-direction: column;
           gap: 8px;
         }
 
-        .health-timer-row {
+        .alarm-row-item {
           display: flex;
           align-items: center;
           justify-content: space-between;
           gap: 10px;
-          padding: 10px 12px;
+          padding: 11px 14px;
           border-radius: 12px;
           border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.28));
           background: var(--bg-card, rgba(255, 255, 255, 0.05));
           flex-wrap: wrap;
         }
 
-        .health-timer-row.disabled {
-          opacity: 0.52;
+        .alarm-row-item.disabled {
+          opacity: 0.5;
         }
 
-        .health-timer-left {
+        .alarm-row-left {
+          display: flex;
+          flex-direction: column;
+          gap: 4px;
+          flex: 1;
+          min-width: 210px;
+        }
+
+        .alarm-time-badge-row {
           display: flex;
           align-items: center;
-          gap: 10px;
-          flex: 1;
-          min-width: 200px;
+          flex-wrap: wrap;
+          gap: 6px;
         }
 
-        .health-timer-time-input {
-          padding: 5px 8px;
-          border-radius: 8px;
-          border: 1px solid rgba(245, 158, 11, 0.5);
-          background: rgba(245, 158, 11, 0.14);
-          color: inherit;
-          font-size: 13px;
-          font-weight: 800;
+        .alarm-big-time {
+          font-size: 16px;
+          font-weight: 900;
+          color: #f59e0b;
+          letter-spacing: 0.3px;
         }
 
-        .health-timer-title {
+        .alarm-day-chip {
+          font-size: 11px;
+          font-weight: 700;
+          padding: 2px 8px;
+          border-radius: 999px;
+          background: rgba(148, 163, 184, 0.18);
+        }
+
+        .alarm-food-text {
           font-size: 13.5px;
           font-weight: 600;
         }
 
-        .health-timer-controls {
+        .alarm-row-right {
           display: flex;
           align-items: center;
-          gap: 8px;
+          gap: 10px;
+        }
+
+        /* =========================================================
+           Full-Screen Alarm Ringing Interface Modal
+           ========================================================= */
+        .alarm-ring-backdrop {
+          position: fixed;
+          inset: 0;
+          z-index: 99999;
+          background: rgba(2, 6, 23, 0.88);
+          backdrop-filter: blur(10px);
+          -webkit-backdrop-filter: blur(10px);
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          padding: 16px;
+        }
+
+        .alarm-ring-modal {
+          width: 100%;
+          max-width: 440px;
+          border-radius: 24px;
+          padding: 26px 22px;
+          background: linear-gradient(160deg, #1e1b4b 0%, #0f172a 60%, #1f122b 100%);
+          color: #f8fafc;
+          border: 2px solid #f59e0b;
+          box-shadow: 0 0 50px rgba(245, 158, 11, 0.45);
+          text-align: center;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          gap: 14px;
+        }
+
+        .alarm-ring-bell-circle {
+          width: 74px;
+          height: 74px;
+          border-radius: 50%;
+          background: rgba(245, 158, 11, 0.2);
+          border: 2px solid #f59e0b;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          animation: bellShake 0.6s infinite alternate;
+        }
+
+        @keyframes bellShake {
+          0% { transform: rotate(-14deg) scale(1); }
+          100% { transform: rotate(14deg) scale(1.08); }
+        }
+
+        .alarm-ring-status {
+          font-size: 12px;
+          font-weight: 900;
+          letter-spacing: 1.2px;
+          padding: 4px 12px;
+          border-radius: 999px;
+          background: #ef4444;
+          color: #ffffff;
+        }
+
+        .alarm-ring-clock {
+          font-size: 38px;
+          font-weight: 900;
+          color: #fbbf24;
+          line-height: 1.1;
+          margin: 0;
+        }
+
+        .alarm-ring-day {
+          font-size: 13px;
+          opacity: 0.82;
+          margin: -6px 0 0 0;
+        }
+
+        .alarm-ring-food-box {
+          width: 100%;
+          padding: 16px 14px;
+          border-radius: 16px;
+          background: rgba(255, 255, 255, 0.08);
+          border: 1px solid rgba(251, 191, 36, 0.4);
+          box-sizing: border-box;
+        }
+
+        .alarm-ring-prompt {
+          font-size: 12.5px;
+          font-weight: 700;
+          color: #fde68a;
+          margin: 0 0 6px 0;
+        }
+
+        .alarm-ring-food-title {
+          font-size: 18px;
+          font-weight: 800;
+          color: #ffffff;
+          margin: 0;
+          line-height: 1.4;
+        }
+
+        .alarm-ring-actions {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 10px;
+          width: 100%;
+          margin-top: 4px;
+        }
+
+        .alarm-stop-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          padding: 13px 14px;
+          border-radius: 14px;
+          border: none;
+          background: #ef4444;
+          color: #ffffff;
+          font-size: 14px;
+          font-weight: 800;
+          cursor: pointer;
+        }
+
+        .alarm-snooze-btn {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          gap: 6px;
+          padding: 13px 14px;
+          border-radius: 14px;
+          border: 1px solid rgba(255, 255, 255, 0.3);
+          background: rgba(255, 255, 255, 0.12);
+          color: #ffffff;
+          font-size: 13.5px;
+          font-weight: 700;
+          cursor: pointer;
         }
 
         /* Weekly AI Summary Card */
@@ -1006,8 +1415,17 @@ export default function Health({ onBack }) {
             grid-template-columns: 1fr;
           }
 
-          .health-save-btn {
+          .alarm-time-grid {
+            grid-template-columns: 1fr 1fr;
+          }
+
+          .health-save-btn,
+          .alarm-add-btn {
             width: 100%;
+          }
+
+          .alarm-ring-actions {
+            grid-template-columns: 1fr;
           }
         }
       `}</style>
@@ -1028,29 +1446,7 @@ export default function Health({ onBack }) {
         </div>
       </div>
 
-      {/* Live Timer Alert Banner */}
-      {activeAlertBanner && (
-        <div className="health-live-alert">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <BellRing color="#f59e0b" size={20} />
-            <div>
-              <strong style={{ fontSize: 13.5 }}>
-                Reminder ({activeAlertBanner.time})
-              </strong>
-              <div style={{ fontSize: 13 }}>{activeAlertBanner.title}</div>
-            </div>
-          </div>
-          <button
-            type="button"
-            className="health-test-btn"
-            onClick={() => setActiveAlertBanner(null)}
-          >
-            OK
-          </button>
-        </div>
-      )}
-
-      {/* Add Health Log + Mic + Ask AI Form */}
+      {/* 1. Health Note + Mic + Ask AI Form */}
       <form className="health-form-card" onSubmit={handleSave}>
         <div className="health-grid-two">
           <div className="health-field">
@@ -1074,7 +1470,7 @@ export default function Health({ onBack }) {
                 placeholder={copy.issuePlaceholder}
               />
 
-              {/* Voice Mic + Language Selector */}
+              {/* Voice Mic + Tanglish/Tamil Selector */}
               <div className="health-mic-group">
                 <select
                   className="health-mic-lang"
@@ -1088,12 +1484,11 @@ export default function Health({ onBack }) {
 
                 <button
                   type="button"
-                  className={`health-mic-btn ${isListening ? 'listening' : ''}`}
-                  onClick={toggleMicListening}
-                  title="Speak into Mic"
+                  className={`health-mic-btn ${listeningTarget === 'issue' ? 'listening' : ''}`}
+                  onClick={() => startVoiceMic('issue')}
                 >
-                  {isListening ? <MicOff size={15} /> : <Mic size={15} />}
-                  <span>{isListening ? copy.micStop : copy.micStart}</span>
+                  {listeningTarget === 'issue' ? <MicOff size={15} /> : <Mic size={15} />}
+                  <span>{listeningTarget === 'issue' ? copy.micStop : copy.micStart}</span>
                 </button>
               </div>
 
@@ -1116,7 +1511,7 @@ export default function Health({ onBack }) {
           </p>
         )}
 
-        {/* AI Generated Self-Care & Avoid Tips */}
+        {/* AI Generated Food & Care Guide */}
         {aiGuide && (
           <div className="health-ai-box">
             <h3 className="health-ai-box-title">
@@ -1194,15 +1589,25 @@ export default function Health({ onBack }) {
         </div>
       </form>
 
-      {/* AI Auto-Set Timers & Notification Toggle Panel */}
-      <div className="health-timers-card">
-        <div className="health-timers-header">
+      {/* 2. Meal & Health Alarm Setter (Date + Day + Hour + Minute + AM/PM + Mic) */}
+      <div className="health-alarm-card">
+        <div className="health-alarm-header">
           <div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 14.5 }}>
-              <Clock color="#f59e0b" size={16} />
-              <span>{copy.timersTitle}</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontWeight: 800, fontSize: 15 }}>
+                <AlarmClock color="#f59e0b" size={18} />
+                <span>{copy.alarmSectionTitle}</span>
+              </span>
+              <span className="health-live-clock-pill">
+                <Clock size={13} color="#f59e0b" />
+                <span>
+                  {liveClock.displayWithSec} ({getDayName(liveClock.dateKey, activeLang)})
+                </span>
+              </span>
             </div>
-            <p style={{ margin: '2px 0 0 0', fontSize: 12.5, opacity: 0.8 }}>{copy.timersSub}</p>
+            <p style={{ margin: '3px 0 0 0', fontSize: 12.5, opacity: 0.8 }}>
+              {copy.alarmSectionSub}
+            </p>
           </div>
 
           <div className="health-notif-actions">
@@ -1224,61 +1629,172 @@ export default function Health({ onBack }) {
             <button
               type="button"
               className="health-test-btn"
-              onClick={() =>
-                triggerSystemNotification(
-                  'PulseAlpha Test Timer 🔔',
-                  'Notification & alert sound working properly!'
-                )
-              }
+              onClick={() => {
+                sendSystemAlarmNotification(
+                  `⏰ PulseAlpha Alarm (${liveClock.display12})`,
+                  'இட்லி & சூடான வெந்நீர் சாப்பிட வேண்டிய நேரம்!'
+                );
+                setRingingAlarm({
+                  id: 'test-alarm',
+                  date: liveClock.dateKey,
+                  dayName: getDayName(liveClock.dateKey, activeLang),
+                  displayTime: liveClock.display12,
+                  title: dietPlan.trim() || 'இட்லி & சூடான வெந்நீர் சாப்பிட வேண்டிய நேரம்!',
+                });
+              }}
             >
               <Volume2 size={14} />
-              <span>{copy.testAlertBtn}</span>
+              <span>{copy.testAlarmBtn}</span>
             </button>
           </div>
         </div>
 
-        {timers.length === 0 ? (
-          <p style={{ margin: 0, fontSize: 13, opacity: 0.78 }}>{copy.noTimersMsg}</p>
-        ) : (
-          <div className="health-timers-list">
-            {timers.map((timer) => (
-              <div
-                key={timer.id}
-                className={`health-timer-row ${timer.enabled ? '' : 'disabled'}`}
+        {/* Manual Alarm Creator with Date + Hour + Minute + AM/PM + Voice Mic */}
+        <form className="alarm-setter-form" onSubmit={handleAddManualAlarm}>
+          <div className="alarm-time-grid">
+            <div className="health-field">
+              <label className="health-label">
+                {copy.alarmDateLabel} ({getDayName(alarmDate, activeLang)})
+              </label>
+              <input
+                type="date"
+                className="health-input"
+                value={alarmDate}
+                onChange={(e) => setAlarmDate(e.target.value)}
+              />
+            </div>
+
+            <div className="health-field">
+              <label className="health-label">{copy.alarmHourLabel}</label>
+              <select
+                className="health-select"
+                value={alarmHour}
+                onChange={(e) => setAlarmHour(e.target.value)}
               >
-                <div className="health-timer-left">
-                  <input
-                    type="time"
-                    className="health-timer-time-input"
-                    value={timer.time}
-                    onChange={(e) => updateTimerTime(timer.id, e.target.value)}
-                  />
-                  <span className="health-timer-title">{timer.title}</span>
+                {HOURS_12.map((h) => (
+                  <option key={h} value={h}>
+                    {h}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="health-field">
+              <label className="health-label">{copy.alarmMinLabel}</label>
+              <select
+                className="health-select"
+                value={alarmMinute}
+                onChange={(e) => setAlarmMinute(e.target.value)}
+              >
+                {MINUTES_60.map((m) => (
+                  <option key={m} value={m}>
+                    {m}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="health-field">
+              <label className="health-label">{copy.alarmAmPmLabel}</label>
+              <select
+                className="health-select"
+                value={alarmAmPm}
+                onChange={(e) => setAlarmAmPm(e.target.value)}
+              >
+                <option value="AM">AM</option>
+                <option value="PM">PM</option>
+              </select>
+            </div>
+          </div>
+
+          <div className="alarm-msg-row">
+            <input
+              type="text"
+              className="health-input"
+              value={alarmMessage}
+              onChange={(e) => setAlarmMessage(e.target.value)}
+              placeholder={copy.alarmWhatPlaceholder}
+            />
+
+            <button
+              type="button"
+              className={`health-mic-btn ${listeningTarget === 'alarm' ? 'listening' : ''}`}
+              onClick={() => startVoiceMic('alarm')}
+              title="Speak what to eat"
+            >
+              {listeningTarget === 'alarm' ? <MicOff size={15} /> : <Mic size={15} />}
+              <span>{listeningTarget === 'alarm' ? copy.micStop : copy.micStart}</span>
+            </button>
+
+            <button
+              type="submit"
+              className="alarm-add-btn"
+              disabled={!alarmMessage.trim()}
+            >
+              <AlarmClock size={15} />
+              <span>{copy.addAlarmBtn}</span>
+            </button>
+          </div>
+        </form>
+
+        {/* Active & Scheduled Alarms List */}
+        {alarms.length === 0 ? (
+          <p style={{ margin: 0, fontSize: 13, opacity: 0.78 }}>{copy.noAlarmsMsg}</p>
+        ) : (
+          <div className="alarms-list">
+            {alarms.map((al) => (
+              <div
+                key={al.id}
+                className={`alarm-row-item ${al.enabled ? '' : 'disabled'}`}
+              >
+                <div className="alarm-row-left">
+                  <div className="alarm-time-badge-row">
+                    <span className="alarm-big-time">
+                      {al.hour}:{al.minute} {al.ampm}
+                    </span>
+                    <span className="alarm-day-chip">
+                      {al.date} • {getDayName(al.date, activeLang)}
+                    </span>
+                    {al.source && (
+                      <span
+                        className="alarm-day-chip"
+                        style={{
+                          background:
+                            al.source === 'AI'
+                              ? 'rgba(168, 85, 247, 0.22)'
+                              : 'rgba(245, 158, 11, 0.22)',
+                        }}
+                      >
+                        {al.source}
+                      </span>
+                    )}
+                  </div>
+                  <span className="alarm-food-text">{al.title}</span>
                 </div>
 
-                <div className="health-timer-controls">
+                <div className="alarm-row-right">
                   <label
                     style={{
                       display: 'inline-flex',
                       alignItems: 'center',
                       gap: 5,
                       fontSize: 12,
-                      fontWeight: 700,
+                      fontWeight: 800,
                       cursor: 'pointer',
                     }}
                   >
                     <input
                       type="checkbox"
-                      checked={Boolean(timer.enabled)}
-                      onChange={() => toggleTimerEnabled(timer.id)}
+                      checked={Boolean(al.enabled)}
+                      onChange={() => toggleAlarmEnabled(al.id)}
                     />
-                    <span>{timer.enabled ? 'ON' : 'OFF'}</span>
+                    <span>{al.enabled ? 'ON' : 'OFF'}</span>
                   </label>
 
                   <button
                     type="button"
                     className="health-del-btn"
-                    onClick={() => deleteTimer(timer.id)}
+                    onClick={() => deleteAlarm(al.id)}
                     title={copy.deleteTitle}
                   >
                     <Trash2 size={14} />
@@ -1290,7 +1806,7 @@ export default function Health({ onBack }) {
         )}
       </div>
 
-      {/* Weekly AI Health + Sleep Coach */}
+      {/* 3. Weekly AI Health + Sleep Coach */}
       <div className="health-weekly-card">
         <div className="health-weekly-top">
           <div>
@@ -1315,7 +1831,7 @@ export default function Health({ onBack }) {
         {weeklySummary && <p className="health-weekly-result">{weeklySummary}</p>}
       </div>
 
-      {/* Saved Health Logs */}
+      {/* 4. Saved Health Logs */}
       <h3 style={{ margin: '0 0 10px 0', fontSize: 15, fontWeight: 800 }}>{copy.historyTitle}</h3>
 
       {sortedLogs.length === 0 ? (
@@ -1339,13 +1855,20 @@ export default function Health({ onBack }) {
                 </div>
 
                 <h4 className="health-log-issue">
-                  <HeartPulse size={15} color="#10b981" style={{ verticalAlign: 'middle', marginRight: 6 }} />
+                  <HeartPulse
+                    size={15}
+                    color="#10b981"
+                    style={{ verticalAlign: 'middle', marginRight: 6 }}
+                  />
                   {log.issueText}
                 </h4>
 
                 {log.dietPlan && (
                   <p className="health-log-diet">
-                    <Utensils size={13} style={{ verticalAlign: 'middle', marginRight: 6, opacity: 0.75 }} />
+                    <Utensils
+                      size={13}
+                      style={{ verticalAlign: 'middle', marginRight: 6, opacity: 0.75 }}
+                    />
                     {log.dietPlan}
                   </p>
                 )}
@@ -1362,6 +1885,51 @@ export default function Health({ onBack }) {
               </button>
             </div>
           ))}
+        </div>
+      )}
+
+      {/* =========================================================
+          FULL-SCREEN RINGING ALARM INTERFACE MODAL
+          ========================================================= */}
+      {ringingAlarm && (
+        <div className="alarm-ring-backdrop">
+          <div className="alarm-ring-modal" role="alertdialog" aria-modal="true">
+            <span className="alarm-ring-status">{copy.alarmRingingBadge}</span>
+
+            <div className="alarm-ring-bell-circle">
+              <AlarmClock size={38} color="#fbbf24" />
+            </div>
+
+            <p className="alarm-ring-clock">{ringingAlarm.displayTime}</p>
+            <p className="alarm-ring-day">
+              {ringingAlarm.date} • {ringingAlarm.dayName}
+            </p>
+
+            <div className="alarm-ring-food-box">
+              <p className="alarm-ring-prompt">{copy.alarmEatPrompt}</p>
+              <p className="alarm-ring-food-title">{ringingAlarm.title}</p>
+            </div>
+
+            <div className="alarm-ring-actions">
+              <button
+                type="button"
+                className="alarm-snooze-btn"
+                onClick={handleSnoozeAlarm}
+              >
+                <RotateCcw size={16} />
+                <span>{copy.snoozeAlarmBtn}</span>
+              </button>
+
+              <button
+                type="button"
+                className="alarm-stop-btn"
+                onClick={() => setRingingAlarm(null)}
+              >
+                <StopCircle size={17} />
+                <span>{copy.stopAlarmBtn}</span>
+              </button>
+            </div>
+          </div>
         </div>
       )}
     </div>
