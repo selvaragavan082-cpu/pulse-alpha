@@ -1,5 +1,5 @@
 /* =========================================================
-   SmartCalendar.css — Swipe + Arrow Navigation + Responsive
+   SmartCalendar.css — Full Colored Box Borders + Swipe + Responsive
    ========================================================= */
 
 .calendar-card {
@@ -242,11 +242,11 @@
 }
 
 .calendar-day {
-  border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.28));
+  border: 1.5px solid var(--border-subtle, rgba(148, 163, 184, 0.28));
   background: var(--bg-secondary, rgba(148, 163, 184, 0.08));
   color: var(--text-primary, inherit);
   cursor: pointer;
-  transition: transform 0.15s ease, border-color 0.15s ease;
+  transition: transform 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .calendar-day:hover {
@@ -254,13 +254,29 @@
   transform: translateY(-1px);
 }
 
+/* Today Default Border (When no event marker) */
 .calendar-day.today {
   border: 2px solid var(--accent-primary, #2563eb) !important;
   font-weight: 800 !important;
 }
 
+/* Full Box Border & Subtle Tint Matching the Dot Color (Red / Yellow / Green / Grey) */
+.calendar-day.has-marker {
+  border: 2px solid var(--marker-color) !important;
+  background-color: color-mix(in srgb, var(--marker-color) 14%, transparent) !important;
+  box-shadow: 0 0 10px color-mix(in srgb, var(--marker-color) 28%, transparent);
+  font-weight: 700 !important;
+}
+
+.calendar-day.today.has-marker {
+  border: 2px solid var(--marker-color) !important;
+  box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.35),
+    0 0 12px color-mix(in srgb, var(--marker-color) 35%, transparent);
+  font-weight: 800 !important;
+}
+
 .calendar-day.dimmed-day {
-  opacity: 0.36;
+  opacity: 0.34;
 }
 
 .traffic-dot {

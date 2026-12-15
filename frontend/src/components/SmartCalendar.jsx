@@ -163,13 +163,12 @@ export default function SmartCalendar({
     const deltaX = touchStartXRef.current - touchEndXRef.current;
     const deltaY = (touchStartYRef.current ?? 0) - (touchEndYRef.current ?? 0);
 
-    // கிடைமட்ட ஸ்வைப் (Horizontal swipe) 45px-க்கு மேல இருந்து, செங்குத்து ஸ்க்ரோலை விட அதிகமா இருந்தால் மட்டும் மாறும்
     if (Math.abs(deltaX) > 45 && Math.abs(deltaX) > Math.abs(deltaY) * 1.15) {
       didSwipeRef.current = true;
       if (deltaX > 0) {
-        goToNextMonth(); // Right-to-Left swipe -> Next Month
+        goToNextMonth();
       } else {
-        goToPrevMonth(); // Left-to-Right swipe -> Previous Month
+        goToPrevMonth();
       }
       setTimeout(() => {
         didSwipeRef.current = false;
@@ -182,7 +181,7 @@ export default function SmartCalendar({
     touchEndYRef.current = null;
   };
 
-  // Desktop Mouse Drag Swipe Support (Optional smooth drag on laptop)
+  // Desktop Mouse Drag Swipe Support
   const mouseDownXRef = useRef(null);
   const handleMouseDown = (e) => {
     mouseDownXRef.current = e.clientX;
@@ -204,7 +203,7 @@ export default function SmartCalendar({
     }
   };
 
-  // Years Dropdown List (1970 to 2100 + current viewYear)
+  // Years Dropdown List
   const yearsList = useMemo(() => {
     const start = Math.min(1970, viewYear);
     const end = Math.max(2100, viewYear);
@@ -480,7 +479,7 @@ export default function SmartCalendar({
         </button>
       </div>
 
-      {/* Swipeable Calendar Area (Touch Swipe Left/Right + Click Dates) */}
+      {/* Swipeable Calendar Area */}
       <div
         className={`calendar-swipe-area ${slideAnim}`}
         onTouchStart={handleTouchStart}
@@ -517,8 +516,9 @@ export default function SmartCalendar({
                 key={cell.key}
                 type="button"
                 className={`calendar-day ${isToday ? 'today' : ''} ${
-                  isDimmed ? 'dimmed-day' : ''
-                }`}
+                  dotColor ? 'has-marker' : ''
+                } ${isDimmed ? 'dimmed-day' : ''}`}
+                style={dotColor ? { '--marker-color': dotColor } : undefined}
                 onClick={() => handleDayClick(cell.dateKey)}
               >
                 <span>{cell.day}</span>
