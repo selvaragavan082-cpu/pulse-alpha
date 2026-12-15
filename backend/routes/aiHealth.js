@@ -2,7 +2,90 @@ const express = require('express');
 
 const router = express.Router();
 
-const GEMINI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+const PREFERRED_MODELS = [
+  'gemini-3.8-flash',
+  'gemini-3-flash-preview',
+  'gemini-2.5-flash',
+  'gemini-2.5-flash-lite',
+];
+
+async function discoverFlashModel(apiKey) {
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    const models = Array.isArray(data?.models) ? data.models : [];
+
+    const validFlash = models.find((m) => {
+      const name = String(m.name || '').toLowerCase();
+      const methods = Array.isArray(m.supportedGenerationMethods)
+        ? m.supportedGenerationMethods
+        : [];
+      return (
+        methods.includes('generateContent') &&
+        name.includes('flash') &&
+        !name.includes('2.0') &&
+        !name.includes('1.5') &&
+        !name.includes('tts') &&
+        !name.includes('image') &&
+        !name.includes('audio')
+      );
+    });
+
+    if (validFlash?.name) {
+      return validFlash.name.replace(/^models\//, '');
+    }
+  } catch {
+    // Ignore discovery errors
+  }
+  return null;
+}
+
+async function generateWithModel(apiKey, modelName, promptText, expectJson) {
+  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(
+    apiKey
+  )}`;
+
+  const body = {
+    contents: [
+      {
+        role: 'user',
+        parts: [{ text: promptText }],
+      },
+    ],
+    generationConfig: {
+      temperature: 0.5,
+      maxOutputTokens: 800,
+      ...(expectJson ? { responseMimeType: 'application/json' } : {}),
+    },
+  };
+
+  const response = await fetch(endpoint, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+
+  const data = await response.json();
+
+  if (!response.ok) {
+    throw new Error(data?.error?.message || `Gemini error (${response.status})`);
+  }
+
+  const text =
+    data?.candidates?.[0]?.content?.parts
+      ?.map((p) => p.text || '')
+      .join('')
+      .trim() || '';
+
+  if (!text) {
+    throw new Error(`Empty response from ${modelName}`);
+  }
+
+  return text;
+}
 
 async function callGeminiAPI(promptText, expectJson = false) {
   const apiKey = process.env.GEMINI_API_KEY;
@@ -12,52 +95,43 @@ async function callGeminiAPI(promptText, expectJson = false) {
 
   let lastError = null;
 
-  for (const model of GEMINI_MODELS) {
+  for (const model of PREFERRED_MODELS) {
     try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
-        apiKey
-      )}`;
+      return await generateWithModel(apiKey, model, promptText, expectJson);
+    } catch (err) {
+      lastError = err;
+    }
+  }
 
-      const body = {
-        contents: [
-          {
-            role: 'user',
-            parts: [{ text: promptText }],
-          },
-        ],
-        generationConfig: {
-          temperature: 0.5,
-          maxOutputTokens: 700,
-          ...(expectJson ? { responseMimeType: 'application/json' } : {}),
-        },
-      };
-
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      });
-
-      const data = await response.json();
-
-      if (!response.ok) {
-        lastError = new Error(data?.error?.message || `Gemini error (${response.status})`);
-        continue;
-      }
-
-      const text =
-        data?.candidates?.[0]?.content?.parts
-          ?.map((p) => p.text || '')
-          .join('')
-          .trim() || '';
-
-      if (text) return text;
+  // Fallback: Auto-discover active Flash model from Gemini API
+  const discovered = await discoverFlashModel(apiKey);
+  if (discovered && !PREFERRED_MODELS.includes(discovered)) {
+    try {
+      return await generateWithModel(apiKey, discovered, promptText, expectJson);
     } catch (err) {
       lastError = err;
     }
   }
 
   throw lastError || new Error('Failed to get response from Gemini AI');
+}
+
+function safeParseJson(rawText) {
+  const cleaned = rawText
+    .replace(/^```json\s*/i, '')
+    .replace(/^```\s*/i, '')
+    .replace(/```\s*$/i, '')
+    .trim();
+
+  try {
+    return JSON.parse(cleaned);
+  } catch {
+    const match = cleaned.match(/\{[\s\S]*\}/);
+    if (match) {
+      return JSON.parse(match[0]);
+    }
+    throw new Error('AI returned an unexpected format. Please try again.');
+  }
 }
 
 // 1. AI Diet Plan, Hydration & Self-Care Auto-Fill
@@ -94,8 +168,7 @@ Rules:
 }`;
 
     const rawText = await callGeminiAPI(prompt, true);
-    const cleanedJson = rawText.replace(/^```json\s*/i, '').replace(/```\s*$/i, '').trim();
-    const parsed = JSON.parse(cleanedJson);
+    const parsed = safeParseJson(rawText);
 
     return res.json({
       dietPlan: String(parsed.dietPlan || '').trim(),
@@ -106,7 +179,7 @@ Rules:
   } catch (err) {
     console.error('AI Health suggest error:', err.message);
     return res.status(500).json({
-      message: err.message || 'AI suggestion failed. Check GEMINI_API_KEY on server.',
+      message: err.message || 'AI suggestion failed.',
     });
   }
 });
