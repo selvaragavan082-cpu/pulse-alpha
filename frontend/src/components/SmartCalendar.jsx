@@ -503,7 +503,7 @@ export default function SmartCalendar({
             }
 
             const marker = dateMarkers?.[cell.dateKey];
-            const dotColor =
+            const markerColor =
               marker?.rawHex ||
               marker?.color ||
               (typeof marker === 'string' ? marker : null);
@@ -516,21 +516,12 @@ export default function SmartCalendar({
                 key={cell.key}
                 type="button"
                 className={`calendar-day ${isToday ? 'today' : ''} ${
-                  dotColor ? 'has-marker' : ''
+                  markerColor ? 'has-marker' : ''
                 } ${isDimmed ? 'dimmed-day' : ''}`}
-                style={dotColor ? { '--marker-color': dotColor } : undefined}
+                style={markerColor ? { '--marker-color': markerColor } : undefined}
                 onClick={() => handleDayClick(cell.dateKey)}
               >
                 <span>{cell.day}</span>
-                {dotColor && (
-                  <span
-                    className="traffic-dot"
-                    style={{
-                      backgroundColor: dotColor,
-                      boxShadow: `0 0 6px ${dotColor}`,
-                    }}
-                  />
-                )}
               </button>
             );
           })}
