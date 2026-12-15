@@ -1,112 +1,93 @@
-import React, { useState, useMemo } from 'react';
-import {
-  ChevronLeft,
-  ChevronRight,
-  Search,
-  Calendar as CalendarIcon,
-  AlertTriangle,
-  X,
-} from 'lucide-react';
-import { formatDateKey, getStatusLight } from '../utils/dateHelpers';
+import React, { useState, useMemo, useRef } from 'react';
+import { ChevronLeft, ChevronRight, Search, X, Calendar } from 'lucide-react';
 import { useLanguage } from '../context/LanguageContext';
+import { formatDateKey } from '../utils/dateHelpers';
 import '../styles/SmartCalendar.css';
 
-const DROPDOWN_LABELS = {
+const MONTHS_BY_LANG = {
+  en: [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ],
+  ta: [
+    'ஜனவரி', 'பிப்ரவரி', 'மார்ச்', 'ஏப்ரல்', 'மே', 'ஜூன்',
+    'ஜூலை', 'ஆகஸ்ட்', 'செப்டம்பர்', 'அக்டோபர்', 'நவம்பர்', 'டிசம்பர்',
+  ],
+  hi: [
+    'जनवरी', 'फ़रवरी', 'मार्च', 'अप्रैल', 'मई', 'जून',
+    'जुलाई', 'अगस्त', 'सितंबर', 'अक्टूबर', 'नवंबर', 'दिसंबर',
+  ],
+};
+
+const WEEKDAYS_BY_LANG = {
+  en: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'],
+  ta: ['ஞாயி', 'திங்', 'செவ்', 'புத', 'வியா', 'வெள்', 'சனி'],
+  hi: ['रवि', 'सोम', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि'],
+};
+
+const LABELS_BY_LANG = {
   en: {
     month: 'Month',
     year: 'Year',
     search: 'Search',
     all: 'All',
     manualSearch: 'Manual Search',
-    searchPlaceholder: 'Type task, document, goal, or health note...',
-    typeToSearch: 'Type above to search across your calendar entries.',
+    tasks: 'Tasks',
+    documents: 'Documents',
+    important: 'Important Dates',
+    career: 'Career Goals',
+    health: 'Health & Diet',
+    searchPlaceholder: 'Search tasks, dates, documents...',
+    clear: 'Clear',
     noMatches: 'No matching entries found.',
-    emptyMonth: 'No records in this module for this month.',
-    expiringSuffix: 'expiring on',
-    completed: 'Completed',
-    pending: 'Pending',
+    prevMonth: 'Previous Month',
+    nextMonth: 'Next Month',
   },
   ta: {
     month: 'மாதம்',
     year: 'வருடம்',
     search: 'தேடல்',
-    all: 'அனைத்தும்',
-    manualSearch: 'மேனுவல் சர்ச்',
-    searchPlaceholder: 'டாஸ்க், டாக்குமெண்ட், கெரியர் அல்லது ஹெல்த் பெயர் டைப் பண்ணுங்க...',
-    typeToSearch: 'தேடுவதற்கு மேலே பெயரை டைப் பண்ணுங்க.',
-    noMatches: 'பொருந்தும் டேட்டா எதுவும் கிடைக்கல.',
-    emptyMonth: 'இந்த மாசத்துல இந்த மாட்யூல்ல டேட்டா இல்ல.',
-    expiringSuffix: 'எக்ஸ்பைரி ஆகப் போகுது:',
-    completed: 'முடிந்தது',
-    pending: 'நிலுவையில் உள்ளது',
+    all: 'All',
+    manualSearch: 'Manual Search',
+    tasks: 'Tasks',
+    documents: 'Documents',
+    important: 'Important Dates',
+    career: 'Career Goals',
+    health: 'Health & Diet',
+    searchPlaceholder: 'டாஸ்க், டாக்குமெண்ட், தேதி தேடுங்க...',
+    clear: 'நீக்கு',
+    noMatches: 'பொருந்தும் விவரங்கள் எதுவும் இல்லை.',
+    prevMonth: 'முந்தைய மாதம்',
+    nextMonth: 'அடுத்த மாதம்',
   },
   hi: {
     month: 'महीना',
-    year: 'साल',
+    year: 'वर्ष',
     search: 'खोजें',
-    all: 'सभी',
-    manualSearch: 'मैनुअल सर्च',
-    searchPlaceholder: 'टास्क, डॉक्यूमेंट, करियर या हेल्थ लिखें...',
-    typeToSearch: 'कैलेंडर में खोजने के लिए ऊपर टाइप करें।',
-    noMatches: 'कोई मेल खाने वाला डेटा नहीं मिला।',
-    emptyMonth: 'इस महीने इस मॉड्यूल में कोई डेटा नहीं है।',
-    expiringSuffix: 'एक्सपायर होने की तारीख:',
-    completed: 'पूरा हुआ',
-    pending: 'बाकी है',
-  },
-  te: {
-    month: 'నెల',
-    year: 'సంవత్సరం',
-    search: 'వెతకండి',
-    all: 'అన్నీ',
-    manualSearch: 'మాన్యువల్ సెర్చ్',
-    searchPlaceholder: 'టాస్క్, డాక్యుమెంట్, కెరీర్ పేరు టైప్ చేయండి...',
-    typeToSearch: 'వెతకడానికి పైన టైప్ చేయండి.',
-    noMatches: 'సరిపోయే డేటా కనుగొనబడలేదు.',
-    emptyMonth: 'ఈ నెలలో ఈ మాడ్యూల్‌లో డేటా లేదు.',
-    expiringSuffix: 'గడువు ముగిసే తేదీ:',
-    completed: 'పూర్తయింది',
-    pending: 'పెండింగ్',
-  },
-  kn: {
-    month: 'ತಿಂಗಳು',
-    year: 'ವರ್ಷ',
-    search: 'ಹುಡುಕಿ',
-    all: 'ಎಲ್ಲಾ',
-    manualSearch: 'ಮ್ಯಾನುಯಲ್ ಸರ್ಚ್',
-    searchPlaceholder: 'ಟಾಸ್ಕ್, ಡಾಕ್ಯುಮೆಂಟ್, ಕೆರಿಯರ್ ಹೆಸರನ್ನು ಟೈಪ್ ಮಾಡಿ...',
-    typeToSearch: 'ಹುಡುಕಲು ಮೇಲೆ ಟೈಪ್ ಮಾಡಿ.',
-    noMatches: 'ಯಾವುದೇ ಹೊಂದಾಣಿಕೆಯ ಡೇಟಾ ಕಂಡುಬಂದಿಲ್ಲ.',
-    emptyMonth: 'ಈ ತಿಂಗಳು ಈ ಮಾಡ್ಯೂಲ್‌ನಲ್ಲಿ ಡೇಟಾ ಇಲ್ಲ.',
-    expiringSuffix: 'ಮುಕ್ತಾಯ ದಿನಾಂಕ:',
-    completed: 'ಪೂರ್ಣಗೊಂಡಿದೆ',
-    pending: 'ಬಾಕಿ ಇದೆ',
-  },
-  ml: {
-    month: 'മാസം',
-    year: 'വർഷം',
-    search: 'തിരയുക',
-    all: 'എല്ലാം',
-    manualSearch: 'മാനുവൽ സെർച്ച്',
-    searchPlaceholder: 'ടാസ്ക്, ഡോക്യുമെന്റ്, കരിയർ പേര് ടൈപ്പ് ചെയ്യുക...',
-    typeToSearch: 'തിരയാനായി മുകളിൽ ടൈപ്പ് ചെയ്യുക.',
-    noMatches: 'പൊരുത്തപ്പെടുന്ന വിവരങ്ങളൊന്നും കണ്ടെത്തിയില്ല.',
-    emptyMonth: 'ഈ മാസം ഈ മൊഡ്യൂളിൽ ഡാറ്റയില്ല.',
-    expiringSuffix: 'കാലാവധി തീരുന്ന തീയതി:',
-    completed: 'പൂർത്തിയായി',
-    pending: 'ബാക്കിയുണ്ട്',
+    all: 'All',
+    manualSearch: 'Manual Search',
+    tasks: 'Tasks',
+    documents: 'Documents',
+    important: 'Important Dates',
+    career: 'Career Goals',
+    health: 'Health & Diet',
+    searchPlaceholder: 'टास्क, दस्तावेज़ या तारीख खोजें...',
+    clear: 'साफ़ करें',
+    noMatches: 'कोई परिणाम नहीं मिला।',
+    prevMonth: 'पिछला महीना',
+    nextMonth: 'अगला महीना',
   },
 };
 
-const MODULE_CONFIG = [
-  { key: 'tasks', en: 'Tasks', ta: 'டாஸ்க்', color: '#fbbf24' },
-  { key: 'documents', en: 'Documents', ta: 'டாக்குமெண்ட்', color: '#38bdf8' },
-  { key: 'important', en: 'Important Dates', ta: 'முக்கிய நாட்கள்', color: '#f472b6' },
-  { key: 'career', en: 'Career Goals', ta: 'கெரியர்', color: '#a78bfa' },
-  { key: 'health', en: 'Health & Diet', ta: 'ஹெல்த்', color: '#34d399' },
-];
-
-const YEAR_OPTIONS = Array.from({ length: 101 }, (_, i) => 1970 + i);
+function safeDateKey(dateObj) {
+  if (typeof formatDateKey === 'function') {
+    return formatDateKey(dateObj);
+  }
+  const y = dateObj.getFullYear();
+  const m = String(dateObj.getMonth() + 1).padStart(2, '0');
+  const d = String(dateObj.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
 
 export default function SmartCalendar({
   dateMarkers = {},
@@ -117,231 +98,275 @@ export default function SmartCalendar({
   healthLogs = [],
   onSelectDate,
 }) {
-  const { t, language, preferredLang } = useLanguage();
-  const [currentDate, setCurrentDate] = useState(new Date());
-  const [searchFilter, setSearchFilter] = useState('ALL');
-  const [manualQuery, setManualQuery] = useState('');
-
+  const { language, preferredLang } = useLanguage();
   const activeLang = language || preferredLang || 'en';
-  const labels = DROPDOWN_LABELS[activeLang] || DROPDOWN_LABELS.en;
+  const monthsList = MONTHS_BY_LANG[activeLang] || MONTHS_BY_LANG.en;
+  const weekdaysList = WEEKDAYS_BY_LANG[activeLang] || WEEKDAYS_BY_LANG.en;
+  const copy = LABELS_BY_LANG[activeLang] || LABELS_BY_LANG.en;
 
-  const months = Array.isArray(t('months'))
-    ? t('months')
-    : [
-        'January', 'February', 'March', 'April', 'May', 'June',
-        'July', 'August', 'September', 'October', 'November', 'December',
-      ];
+  const todayKey = useMemo(() => safeDateKey(new Date()), []);
+  const [viewDate, setViewDate] = useState(() => new Date());
+  const [selectedCategory, setSelectedCategory] = useState('ALL');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [slideAnim, setSlideAnim] = useState('');
 
-  const days = Array.isArray(t('days'))
-    ? t('days')
-    : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  // Touch & Swipe Refs
+  const touchStartXRef = useRef(null);
+  const touchStartYRef = useRef(null);
+  const touchEndXRef = useRef(null);
+  const touchEndYRef = useRef(null);
+  const didSwipeRef = useRef(false);
+  const animTimerRef = useRef(null);
 
-  const year = currentDate.getFullYear();
-  const month = currentDate.getMonth();
-  const todayKey = formatDateKey(new Date());
-  const currentMonthPrefix = `${year}-${String(month + 1).padStart(2, '0')}`;
+  const viewYear = viewDate.getFullYear();
+  const viewMonth = viewDate.getMonth();
 
-  // LifeDataContext-la irukkura ella 5 modules-oda entries-ayum clean-aa build panrom
-  const combinedEntries = useMemo(() => {
-    const list = [];
+  const triggerSlideAnimation = (directionClass) => {
+    if (animTimerRef.current) clearTimeout(animTimerRef.current);
+    setSlideAnim('');
+    requestAnimationFrame(() => {
+      setSlideAnim(directionClass);
+      animTimerRef.current = setTimeout(() => {
+        setSlideAnim('');
+      }, 240);
+    });
+  };
 
-    // 1. Tasks (todos)
-    (tasks || []).forEach((todo) => {
-      if (!todo?.dueDate) return;
-      const statusHex = todo.completed
-        ? '#6b7280'
-        : getStatusLight(todo.dueDate)?.rawHex || '#fbbf24';
-      list.push({
-        id: `todo-${todo.id}`,
-        dateKey: todo.dueDate,
-        moduleKey: 'tasks',
-        title: todo.title,
-        subtitle: todo.completed ? labels.completed : labels.pending,
-        rawHex: statusHex,
-      });
+  const goToPrevMonth = () => {
+    setViewDate((prev) => new Date(prev.getFullYear(), prev.getMonth() - 1, 1));
+    triggerSlideAnimation('cal-slide-prev');
+  };
+
+  const goToNextMonth = () => {
+    setViewDate((prev) => new Date(prev.getFullYear(), prev.getMonth() + 1, 1));
+    triggerSlideAnimation('cal-slide-next');
+  };
+
+  // Finger / Touch Swipe Handlers
+  const handleTouchStart = (e) => {
+    if (!e.touches || e.touches.length === 0) return;
+    touchStartXRef.current = e.touches[0].clientX;
+    touchStartYRef.current = e.touches[0].clientY;
+    touchEndXRef.current = null;
+    touchEndYRef.current = null;
+  };
+
+  const handleTouchMove = (e) => {
+    if (!e.touches || e.touches.length === 0) return;
+    touchEndXRef.current = e.touches[0].clientX;
+    touchEndYRef.current = e.touches[0].clientY;
+  };
+
+  const handleTouchEnd = () => {
+    if (touchStartXRef.current === null || touchEndXRef.current === null) return;
+
+    const deltaX = touchStartXRef.current - touchEndXRef.current;
+    const deltaY = (touchStartYRef.current ?? 0) - (touchEndYRef.current ?? 0);
+
+    // கிடைமட்ட ஸ்வைப் (Horizontal swipe) 45px-க்கு மேல இருந்து, செங்குத்து ஸ்க்ரோலை விட அதிகமா இருந்தால் மட்டும் மாறும்
+    if (Math.abs(deltaX) > 45 && Math.abs(deltaX) > Math.abs(deltaY) * 1.15) {
+      didSwipeRef.current = true;
+      if (deltaX > 0) {
+        goToNextMonth(); // Right-to-Left swipe -> Next Month
+      } else {
+        goToPrevMonth(); // Left-to-Right swipe -> Previous Month
+      }
+      setTimeout(() => {
+        didSwipeRef.current = false;
+      }, 150);
+    }
+
+    touchStartXRef.current = null;
+    touchStartYRef.current = null;
+    touchEndXRef.current = null;
+    touchEndYRef.current = null;
+  };
+
+  // Desktop Mouse Drag Swipe Support (Optional smooth drag on laptop)
+  const mouseDownXRef = useRef(null);
+  const handleMouseDown = (e) => {
+    mouseDownXRef.current = e.clientX;
+  };
+  const handleMouseUp = (e) => {
+    if (mouseDownXRef.current === null) return;
+    const deltaX = mouseDownXRef.current - e.clientX;
+    mouseDownXRef.current = null;
+    if (Math.abs(deltaX) > 70) {
+      didSwipeRef.current = true;
+      if (deltaX > 0) {
+        goToNextMonth();
+      } else {
+        goToPrevMonth();
+      }
+      setTimeout(() => {
+        didSwipeRef.current = false;
+      }, 150);
+    }
+  };
+
+  // Years Dropdown List (1970 to 2100 + current viewYear)
+  const yearsList = useMemo(() => {
+    const start = Math.min(1970, viewYear);
+    const end = Math.max(2100, viewYear);
+    const arr = [];
+    for (let y = start; y <= end; y += 1) {
+      arr.push(y);
+    }
+    return arr;
+  }, [viewYear]);
+
+  // All Unified Items for Search & Filtering
+  const unifiedItems = useMemo(() => {
+    const items = [];
+
+    (tasks || []).forEach((t) => {
+      if (t.dueDate) {
+        items.push({
+          id: `task-${t.id}`,
+          category: 'TASKS',
+          categoryLabel: copy.tasks,
+          title: t.title,
+          date: t.dueDate,
+          color: t.completed ? '#6b7280' : '#fbbf24',
+        });
+      }
     });
 
-    // 2. Documents (expiryDate)
-    (documents || []).forEach((doc) => {
-      if (!doc?.expiryDate) return;
-      const statusHex = getStatusLight(doc.expiryDate)?.rawHex || '#38bdf8';
-      list.push({
-        id: `doc-${doc.id}`,
-        dateKey: doc.expiryDate,
-        moduleKey: 'documents',
-        title: doc.title,
-        subtitle: doc.notes || '',
-        rawHex: statusHex,
-      });
+    (documents || []).forEach((d) => {
+      if (d.expiryDate) {
+        items.push({
+          id: `doc-${d.id}`,
+          category: 'DOCUMENTS',
+          categoryLabel: copy.documents,
+          title: d.title,
+          date: d.expiryDate,
+          color: '#38bdf8',
+        });
+      }
     });
 
-    // 3. Important Dates
-    (importantDates || []).forEach((item) => {
-      if (!item?.date) return;
-      const statusHex = getStatusLight(item.date)?.rawHex || '#f472b6';
-      list.push({
-        id: `imp-${item.id}`,
-        dateKey: item.date,
-        moduleKey: 'important',
-        title: item.title,
-        subtitle: item.notes || '',
-        rawHex: statusHex,
-      });
+    (importantDates || []).forEach((imp) => {
+      if (imp.date) {
+        items.push({
+          id: `imp-${imp.id}`,
+          category: 'IMPORTANT',
+          categoryLabel: copy.important,
+          title: imp.title,
+          date: imp.date,
+          color: '#f472b6',
+        });
+      }
     });
 
-    // 4. Career Goals
-    (careerGoals || []).forEach((goal) => {
-      if (!goal?.targetDate) return;
-      const statusHex =
-        goal.progress >= 100
-          ? '#6b7280'
-          : getStatusLight(goal.targetDate)?.rawHex || '#a78bfa';
-      list.push({
-        id: `car-${goal.id}`,
-        dateKey: goal.targetDate,
-        moduleKey: 'career',
-        title: goal.title,
-        subtitle: `${goal.progress || 0}%`,
-        rawHex: statusHex,
-      });
+    (careerGoals || []).forEach((c) => {
+      if (c.targetDate) {
+        items.push({
+          id: `car-${c.id}`,
+          category: 'CAREER',
+          categoryLabel: copy.career,
+          title: c.title,
+          date: c.targetDate,
+          color: '#a78bfa',
+        });
+      }
     });
 
-    // 5. Health & Diet Logs
-    (healthLogs || []).forEach((log) => {
-      if (!log?.date) return;
-      const extra = [log.dietPlan, log.waterTarget ? `${log.waterTarget}L` : '']
-        .filter(Boolean)
-        .join(' • ');
-      list.push({
-        id: `health-${log.id}`,
-        dateKey: log.date,
-        moduleKey: 'health',
-        title: log.issueText || log.dietPlan || 'Health Log',
-        subtitle: log.issueText ? extra : '',
-        rawHex: '#34d399',
-      });
+    (healthLogs || []).forEach((h) => {
+      if (h.date) {
+        items.push({
+          id: `health-${h.id}`,
+          category: 'HEALTH',
+          categoryLabel: copy.health,
+          title: h.issueText || h.dietPlan || 'Health Log',
+          date: h.date,
+          color: '#34d399',
+        });
+      }
     });
 
-    return list.sort((a, b) => a.dateKey.localeCompare(b.dateKey));
-  }, [tasks, documents, importantDates, careerGoals, healthLogs, labels]);
+    return items.sort((a, b) => a.date.localeCompare(b.date));
+  }, [tasks, documents, importantDates, careerGoals, healthLogs, copy]);
 
-  // Select panna indha maasathukku mattum ulla entries (e.g. 2026-12)
-  const currentMonthEntries = useMemo(() => {
-    return combinedEntries.filter((entry) => entry.dateKey.startsWith(currentMonthPrefix));
-  }, [combinedEntries, currentMonthPrefix]);
+  const isFilterActive =
+    selectedCategory !== 'ALL' &&
+    !(selectedCategory === 'MANUAL' && !searchQuery.trim());
 
-  // Search Dropdown-la ovvoru module-oda indha maasa count
-  const dropdownModuleOptions = useMemo(() => {
-    return MODULE_CONFIG.map((mod) => ({
-      key: mod.key,
-      label: activeLang === 'ta' ? mod.ta : mod.en,
-      color: mod.color,
-      count: currentMonthEntries.filter((entry) => entry.moduleKey === mod.key).length,
-    }));
-  }, [currentMonthEntries, activeLang]);
-
-  // Manual Search Keyword Filter
-  const manualSearchResults = useMemo(() => {
-    const q = manualQuery.trim().toLowerCase();
-    if (!q) return [];
-    return combinedEntries.filter((entry) => {
-      const mod = MODULE_CONFIG.find((m) => m.key === entry.moduleKey);
-      const modLabel = mod ? (activeLang === 'ta' ? mod.ta : mod.en).toLowerCase() : '';
-      return (
-        entry.title.toLowerCase().includes(q) ||
-        entry.subtitle.toLowerCase().includes(q) ||
-        entry.dateKey.includes(q) ||
-        modLabel.includes(q)
+  const filteredItems = useMemo(() => {
+    if (selectedCategory === 'ALL') return unifiedItems;
+    if (selectedCategory === 'MANUAL') {
+      const q = searchQuery.trim().toLowerCase();
+      if (!q) return [];
+      return unifiedItems.filter(
+        (item) =>
+          item.title.toLowerCase().includes(q) ||
+          item.categoryLabel.toLowerCase().includes(q) ||
+          item.date.includes(q)
       );
-    });
-  }, [combinedEntries, manualQuery, activeLang]);
+    }
+    return unifiedItems.filter((item) => item.category === selectedCategory);
+  }, [unifiedItems, selectedCategory, searchQuery]);
 
-  // Selected Module-oda indha maasa entries mattum
-  const moduleMonthResults = useMemo(() => {
-    if (searchFilter === 'ALL' || searchFilter === 'MANUAL') return [];
-    return currentMonthEntries.filter((entry) => entry.moduleKey === searchFilter);
-  }, [currentMonthEntries, searchFilter]);
+  const highlightedDatesSet = useMemo(() => {
+    const set = new Set();
+    filteredItems.forEach((item) => set.add(item.date));
+    return set;
+  }, [filteredItems]);
 
-  // Date-wise map (calendar grid cells highlight panna)
-  const entriesByDate = useMemo(() => {
-    const map = {};
-    combinedEntries.forEach((entry) => {
-      if (!map[entry.dateKey]) map[entry.dateKey] = [];
-      map[entry.dateKey].push(entry);
-    });
-    return map;
-  }, [combinedEntries]);
+  // Calendar Cells for Current Month
+  const calendarCells = useMemo(() => {
+    const firstDayOfMonth = new Date(viewYear, viewMonth, 1).getDay();
+    const daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
+    const cells = [];
 
-  const handleSearchDropdownChange = (e) => {
-    const val = e.target.value;
-    setSearchFilter(val);
-    if (val !== 'MANUAL') {
-      setManualQuery('');
+    for (let i = 0; i < firstDayOfMonth; i += 1) {
+      cells.push({ type: 'empty', key: `empty-${i}` });
+    }
+
+    for (let day = 1; day <= daysInMonth; day += 1) {
+      const dateObj = new Date(viewYear, viewMonth, day);
+      const dateKey = safeDateKey(dateObj);
+      cells.push({
+        type: 'day',
+        key: dateKey,
+        day,
+        dateKey,
+      });
+    }
+
+    return cells;
+  }, [viewYear, viewMonth]);
+
+  const handleDayClick = (dateKey) => {
+    if (didSwipeRef.current) return;
+    if (onSelectDate) onSelectDate(dateKey);
+  };
+
+  const handleResultJump = (item) => {
+    if (item?.date) {
+      const parts = item.date.split('-').map(Number);
+      if (parts.length === 3 && !Number.isNaN(parts[0]) && !Number.isNaN(parts[1])) {
+        setViewDate(new Date(parts[0], parts[1] - 1, 1));
+      }
+      if (onSelectDate) onSelectDate(item.date);
     }
   };
-
-  const handleJumpToDate = (dateKey) => {
-    const [y, m] = dateKey.split('-').map(Number);
-    if (y && m) {
-      setCurrentDate(new Date(y, m - 1, 1));
-    }
-    if (onSelectDate) {
-      onSelectDate(dateKey);
-    }
-  };
-
-  const handleMonthChange = (e) => {
-    setCurrentDate(new Date(year, Number(e.target.value), 1));
-  };
-
-  const handleYearChange = (e) => {
-    setCurrentDate(new Date(Number(e.target.value), month, 1));
-  };
-
-  const formatReadableDate = (dateKey) => {
-    const [y, m, d] = dateKey.split('-').map(Number);
-    if (!y || !m || !d) return dateKey;
-    const monthName = months[m - 1] || '';
-    return `${monthName.slice(0, 3)} ${d}, ${y}`;
-  };
-
-  const firstDayOfMonth = new Date(year, month, 1).getDay();
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-
-  const cells = [];
-  for (let i = 0; i < firstDayOfMonth; i++) cells.push(null);
-  for (let d = 1; d <= daysInMonth; d++) cells.push(new Date(year, month, d));
-
-  const isManualMode = searchFilter === 'MANUAL';
-  const isModuleMode = searchFilter !== 'ALL' && searchFilter !== 'MANUAL';
-  const activeQuery = manualQuery.trim().toLowerCase();
-
-  const displayedResults = isManualMode ? manualSearchResults : moduleMonthResults;
-  const activeModConfig = isModuleMode
-    ? MODULE_CONFIG.find((m) => m.key === searchFilter)
-    : null;
-  const activeModuleLabel = activeModConfig
-    ? activeLang === 'ta'
-      ? activeModConfig.ta
-      : activeModConfig.en
-    : '';
 
   return (
     <div className="calendar-card">
-      {/* Month, Year & Search Dropdown Row */}
+      {/* Top 3 Dropdowns: Month, Year, Search */}
       <div className="calendar-dropdown-row">
         <div className="calendar-dropdown-group">
-          <label htmlFor="cal-month-select" className="calendar-dropdown-label">
-            {labels.month}
+          <label className="calendar-dropdown-label" htmlFor="cal-month-select">
+            {copy.month}
           </label>
           <select
             id="cal-month-select"
             className="calendar-select-box"
-            value={month}
-            onChange={handleMonthChange}
+            value={viewMonth}
+            onChange={(e) => setViewDate(new Date(viewYear, Number(e.target.value), 1))}
           >
-            {months.map((mName, idx) => (
-              <option key={idx} value={idx}>
+            {monthsList.map((mName, idx) => (
+              <option key={mName} value={idx}>
                 {mName}
               </option>
             ))}
@@ -349,16 +374,16 @@ export default function SmartCalendar({
         </div>
 
         <div className="calendar-dropdown-group">
-          <label htmlFor="cal-year-select" className="calendar-dropdown-label">
-            {labels.year}
+          <label className="calendar-dropdown-label" htmlFor="cal-year-select">
+            {copy.year}
           </label>
           <select
             id="cal-year-select"
             className="calendar-select-box"
-            value={year}
-            onChange={handleYearChange}
+            value={viewYear}
+            onChange={(e) => setViewDate(new Date(Number(e.target.value), viewMonth, 1))}
           >
-            {YEAR_OPTIONS.map((yr) => (
+            {yearsList.map((yr) => (
               <option key={yr} value={yr}>
                 {yr}
               </option>
@@ -367,215 +392,214 @@ export default function SmartCalendar({
         </div>
 
         <div className="calendar-dropdown-group">
-          <label htmlFor="cal-search-select" className="calendar-dropdown-label">
-            {labels.search}
+          <label className="calendar-dropdown-label" htmlFor="cal-search-select">
+            {copy.search}
           </label>
           <select
             id="cal-search-select"
             className="calendar-select-box"
-            value={searchFilter}
-            onChange={handleSearchDropdownChange}
+            value={selectedCategory}
+            onChange={(e) => {
+              const val = e.target.value;
+              setSelectedCategory(val);
+              if (val !== 'MANUAL') setSearchQuery('');
+            }}
           >
             <option value="ALL">
-              {labels.all} ({currentMonthEntries.length})
+              {copy.all} ({unifiedItems.length})
             </option>
-            <option value="MANUAL">🔍 {labels.manualSearch}</option>
-            {dropdownModuleOptions.map((mod) => (
-              <option key={mod.key} value={mod.key}>
-                {mod.label} ({mod.count})
-              </option>
-            ))}
+            <option value="MANUAL">🔍 {copy.manualSearch}</option>
+            <option value="TASKS">
+              {copy.tasks} ({tasks.length})
+            </option>
+            <option value="DOCUMENTS">
+              {copy.documents} ({documents.length})
+            </option>
+            <option value="IMPORTANT">
+              {copy.important} ({importantDates.length})
+            </option>
+            <option value="CAREER">
+              {copy.career} ({careerGoals.length})
+            </option>
+            <option value="HEALTH">
+              {copy.health} ({healthLogs.length})
+            </option>
           </select>
         </div>
       </div>
 
-      {/* Manual Search Input Box */}
-      {isManualMode && (
+      {/* Inline Manual Search Input Box */}
+      {selectedCategory === 'MANUAL' && (
         <div className="manual-search-box-wrapper">
-          <Search size={15} className="manual-search-icon" />
+          <Search size={16} className="manual-search-icon" />
           <input
             type="text"
             className="manual-search-input"
-            value={manualQuery}
-            onChange={(e) => setManualQuery(e.target.value)}
-            placeholder={labels.searchPlaceholder}
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder={copy.searchPlaceholder}
             autoFocus
           />
-          {manualQuery && (
+          {searchQuery && (
             <button
               type="button"
               className="manual-search-clear"
-              onClick={() => setManualQuery('')}
+              onClick={() => setSearchQuery('')}
               aria-label="Clear search"
             >
-              <X size={14} />
+              <X size={15} />
             </button>
           )}
         </div>
       )}
 
-      {/* Calendar Header */}
+      {/* Calendar Header with Left (<) and Right (>) Arrow Buttons */}
       <div className="calendar-header">
         <button
           type="button"
           className="calendar-nav-btn"
-          onClick={() => setCurrentDate(new Date(year, month - 1, 1))}
+          onClick={goToPrevMonth}
+          title={copy.prevMonth}
+          aria-label={copy.prevMonth}
         >
-          <ChevronLeft size={18} />
+          <ChevronLeft size={19} />
         </button>
 
-        <h2 className="calendar-month-title">
-          {months[month]} {year}
-        </h2>
+        <h3 className="calendar-month-title">
+          {monthsList[viewMonth]} {viewYear}
+        </h3>
 
         <button
           type="button"
           className="calendar-nav-btn"
-          onClick={() => setCurrentDate(new Date(year, month + 1, 1))}
+          onClick={goToNextMonth}
+          title={copy.nextMonth}
+          aria-label={copy.nextMonth}
         >
-          <ChevronRight size={18} />
+          <ChevronRight size={19} />
         </button>
       </div>
 
-      {/* Weekdays */}
-      <div className="calendar-weekdays">
-        {days.map((day) => (
-          <span key={day} className="weekday-label">
-            {day}
-          </span>
-        ))}
+      {/* Swipeable Calendar Area (Touch Swipe Left/Right + Click Dates) */}
+      <div
+        className={`calendar-swipe-area ${slideAnim}`}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        onMouseDown={handleMouseDown}
+        onMouseUp={handleMouseUp}
+      >
+        <div className="calendar-weekdays">
+          {weekdaysList.map((dayName) => (
+            <div key={dayName} className="weekday-label">
+              {dayName}
+            </div>
+          ))}
+        </div>
+
+        <div className="calendar-grid">
+          {calendarCells.map((cell) => {
+            if (cell.type === 'empty') {
+              return <div key={cell.key} className="calendar-day-empty" />;
+            }
+
+            const marker = dateMarkers?.[cell.dateKey];
+            const dotColor =
+              marker?.rawHex ||
+              marker?.color ||
+              (typeof marker === 'string' ? marker : null);
+
+            const isToday = cell.dateKey === todayKey;
+            const isDimmed = isFilterActive && !highlightedDatesSet.has(cell.dateKey);
+
+            return (
+              <button
+                key={cell.key}
+                type="button"
+                className={`calendar-day ${isToday ? 'today' : ''} ${
+                  isDimmed ? 'dimmed-day' : ''
+                }`}
+                onClick={() => handleDayClick(cell.dateKey)}
+              >
+                <span>{cell.day}</span>
+                {dotColor && (
+                  <span
+                    className="traffic-dot"
+                    style={{
+                      backgroundColor: dotColor,
+                      boxShadow: `0 0 6px ${dotColor}`,
+                    }}
+                  />
+                )}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
-      {/* Days Grid */}
-      <div className="calendar-grid">
-        {cells.map((dateObj, idx) => {
-          if (!dateObj) return <div key={`empty-${idx}`} className="calendar-day-empty" />;
-
-          const dateKey = formatDateKey(dateObj);
-          const marker = dateMarkers[dateKey];
-          const isToday = dateKey === todayKey;
-          const dayEntries = entriesByDate[dateKey] || [];
-
-          let matchingEntries = dayEntries;
-          let isFilteringActive = false;
-
-          if (isModuleMode) {
-            isFilteringActive = true;
-            matchingEntries = dayEntries.filter((item) => item.moduleKey === searchFilter);
-          } else if (isManualMode && activeQuery) {
-            isFilteringActive = true;
-            matchingEntries = dayEntries.filter((item) => {
-              const mod = MODULE_CONFIG.find((m) => m.key === item.moduleKey);
-              const modLabel = mod ? (activeLang === 'ta' ? mod.ta : mod.en).toLowerCase() : '';
-              return (
-                item.title.toLowerCase().includes(activeQuery) ||
-                item.subtitle.toLowerCase().includes(activeQuery) ||
-                item.dateKey.includes(activeQuery) ||
-                modLabel.includes(activeQuery)
-              );
-            });
-          }
-
-          const hasMatch = matchingEntries.length > 0;
-          const activeHex = hasMatch
-            ? matchingEntries[0].rawHex
-            : !isFilteringActive
-            ? marker?.rawHex || dayEntries[0]?.rawHex
-            : null;
-
-          return (
-            <button
-              key={dateKey}
-              type="button"
-              className={`calendar-day ${isToday ? 'today' : ''} ${
-                isFilteringActive && !hasMatch ? 'dimmed-day' : ''
-              }`}
-              style={
-                activeHex
-                  ? { borderColor: activeHex, boxShadow: `0 0 8px ${activeHex}40` }
-                  : undefined
-              }
-              onClick={() => onSelectDate && onSelectDate(dateKey)}
-            >
-              <span>{dateObj.getDate()}</span>
-              {activeHex && (
-                <span
-                  className="traffic-dot"
-                  style={{ backgroundColor: activeHex, boxShadow: `0 0 6px ${activeHex}` }}
-                />
-              )}
-            </button>
-          );
-        })}
-      </div>
-
-      {/* Filtered / Searched Results Panel */}
-      {(isModuleMode || isManualMode) && (
+      {/* Filtered / Searched Results List */}
+      {isFilterActive && (
         <div className="category-results-panel">
           <div className="category-results-header">
             <span className="category-results-title">
-              {isManualMode
-                ? `${labels.manualSearch} (${displayedResults.length})`
-                : `${activeModuleLabel} — ${months[month]} ${year} (${displayedResults.length})`}
+              {selectedCategory === 'MANUAL'
+                ? `${copy.manualSearch} (${filteredItems.length})`
+                : `${
+                    copy[
+                      selectedCategory === 'TASKS'
+                        ? 'tasks'
+                        : selectedCategory === 'DOCUMENTS'
+                        ? 'documents'
+                        : selectedCategory === 'IMPORTANT'
+                        ? 'important'
+                        : selectedCategory === 'CAREER'
+                        ? 'career'
+                        : 'health'
+                    ]
+                  } (${filteredItems.length})`}
             </span>
+
             <button
               type="button"
               className="category-clear-btn"
               onClick={() => {
-                setSearchFilter('ALL');
-                setManualQuery('');
+                setSelectedCategory('ALL');
+                setSearchQuery('');
               }}
             >
               <X size={13} />
-              <span>{labels.all}</span>
+              <span>{copy.clear}</span>
             </button>
           </div>
 
-          {isManualMode && !activeQuery ? (
-            <p className="category-empty-text">{labels.typeToSearch}</p>
-          ) : displayedResults.length === 0 ? (
-            <p className="category-empty-text">
-              {isManualMode ? labels.noMatches : labels.emptyMonth}
-            </p>
+          {filteredItems.length === 0 ? (
+            <p className="category-empty-text">{copy.noMatches}</p>
           ) : (
             <div className="category-results-list">
-              {displayedResults.map((item) => {
-                const isDoc = item.moduleKey === 'documents';
-                const readableDate = formatReadableDate(item.dateKey);
-                const mod = MODULE_CONFIG.find((m) => m.key === item.moduleKey);
-                const modLabel = mod ? (activeLang === 'ta' ? mod.ta : mod.en) : '';
-
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`category-result-item ${isDoc ? 'doc-expiry-item' : ''}`}
-                    onClick={() => handleJumpToDate(item.dateKey)}
-                  >
-                    {isDoc ? (
-                      <AlertTriangle size={15} style={{ color: '#f59e0b', flexShrink: 0 }} />
-                    ) : (
-                      <span
-                        className="category-result-dot"
-                        style={{ backgroundColor: item.rawHex }}
-                      />
-                    )}
-
-                    <div className="category-result-info">
-                      <span className="category-result-name">
-                        {isDoc
-                          ? `${item.title} — ${labels.expiringSuffix} ${readableDate}`
-                          : item.title}
+              {filteredItems.map((item) => (
+                <button
+                  key={item.id}
+                  type="button"
+                  className={`category-result-item ${
+                    item.category === 'DOCUMENTS' ? 'doc-expiry-item' : ''
+                  }`}
+                  onClick={() => handleResultJump(item)}
+                >
+                  <span
+                    className="category-result-dot"
+                    style={{ backgroundColor: item.color }}
+                  />
+                  <div className="category-result-info">
+                    <span className="category-result-name">{item.title}</span>
+                    <span className="category-result-date">
+                      <Calendar size={11} />
+                      <span>
+                        {item.categoryLabel} • {item.date}
                       </span>
-                      <span className="category-result-date">
-                        <CalendarIcon size={12} /> {readableDate}
-                        {isManualMode && modLabel ? ` • ${modLabel}` : ''}
-                        {item.subtitle ? ` • ${item.subtitle}` : ''}
-                      </span>
-                    </div>
-                  </button>
-                );
-              })}
+                    </span>
+                  </div>
+                </button>
+              ))}
             </div>
           )}
         </div>
