@@ -93,11 +93,11 @@ const MODAL_TEXT = {
 };
 
 const MODULE_OPTIONS = [
-  { key: 'todo', color: '#fbbf24', Icon: CheckCircle2 },
-  { key: 'important', color: '#f472b6', Icon: Star },
-  { key: 'document', color: '#38bdf8', Icon: FileText },
-  { key: 'career', color: '#a78bfa', Icon: TrendingUp },
-  { key: 'health', color: '#34d399', Icon: HeartPulse },
+  { key: 'todo', color: '#f59e0b', Icon: CheckCircle2 },
+  { key: 'important', color: '#ec4899', Icon: Star },
+  { key: 'document', color: '#0284c7', Icon: FileText },
+  { key: 'career', color: '#7c3aed', Icon: TrendingUp },
+  { key: 'health', color: '#10b981', Icon: HeartPulse },
 ];
 
 export default function DayDetailsModal({ visible, selectedDate, events = [], onClose }) {
@@ -151,7 +151,7 @@ export default function DayDetailsModal({ visible, selectedDate, events = [], on
         detail: [log.dietPlan, log.waterTarget ? `${log.waterTarget}L water` : '']
           .filter(Boolean)
           .join(' • '),
-        status: { rawHex: '#34d399', label: 'Logged' },
+        status: { rawHex: '#10b981', label: 'Logged' },
       }));
     return [...events, ...dayHealth];
   }, [events, healthLogs, selectedDate]);
@@ -252,6 +252,7 @@ export default function DayDetailsModal({ visible, selectedDate, events = [], on
           box-sizing: border-box;
         }
 
+        /* Default (Dark Mode) */
         .day-modal-card {
           width: 100%;
           max-width: 450px;
@@ -260,10 +261,29 @@ export default function DayDetailsModal({ visible, selectedDate, events = [], on
           border-radius: 18px;
           padding: 20px;
           background: var(--bg-card, #111827);
-          color: var(--text-primary, #f8fafc);
-          border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.25));
+          color: var(--text-main, var(--text-color, inherit));
+          border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.28));
           box-shadow: 0 20px 45px rgba(0, 0, 0, 0.45);
           box-sizing: border-box;
+        }
+
+        /* Explicit Light Mode Contrast Fix */
+        [data-theme='light'] .day-modal-card,
+        .light-theme .day-modal-card,
+        .light .day-modal-card {
+          background: #ffffff !important;
+          color: #0f172a !important;
+          border: 1px solid #cbd5e1 !important;
+          box-shadow: 0 20px 45px rgba(15, 23, 42, 0.18) !important;
+        }
+
+        /* Explicit Dark Mode Contrast Fix */
+        [data-theme='dark'] .day-modal-card,
+        .dark-theme .day-modal-card,
+        .dark .day-modal-card {
+          background: #111827 !important;
+          color: #f8fafc !important;
+          border: 1px solid rgba(148, 163, 184, 0.28) !important;
         }
 
         .day-modal-header {
@@ -275,9 +295,10 @@ export default function DayDetailsModal({ visible, selectedDate, events = [], on
         }
 
         .day-modal-sub {
-          font-size: 12px;
-          opacity: 0.72;
-          margin: 0 0 2px 0;
+          font-size: 12.5px;
+          font-weight: 600;
+          opacity: 0.75;
+          margin: 0 0 3px 0;
         }
 
         .day-modal-date {
@@ -299,14 +320,14 @@ export default function DayDetailsModal({ visible, selectedDate, events = [], on
           height: 34px;
           border-radius: 10px;
           border: none;
-          background: var(--accent-primary, #2563eb);
-          color: #ffffff;
+          background: #2563eb;
+          color: #ffffff !important;
           display: inline-flex;
           align-items: center;
           justify-content: center;
           cursor: pointer;
           box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
-          transition: transform 0.15s ease, opacity 0.15s ease;
+          transition: transform 0.15s ease;
         }
 
         .day-modal-plus-btn:hover {
@@ -322,13 +343,21 @@ export default function DayDetailsModal({ visible, selectedDate, events = [], on
           width: 34px;
           height: 34px;
           border-radius: 10px;
-          border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.3));
-          background: var(--bg-secondary, rgba(148, 163, 184, 0.12));
-          color: var(--text-primary, inherit);
+          border: 1px solid rgba(148, 163, 184, 0.35);
+          background: rgba(148, 163, 184, 0.14);
+          color: inherit !important;
           display: inline-flex;
           align-items: center;
           justify-content: center;
           cursor: pointer;
+        }
+
+        [data-theme='light'] .day-modal-close-btn,
+        .light-theme .day-modal-close-btn,
+        .light .day-modal-close-btn {
+          background: #f1f5f9 !important;
+          color: #0f172a !important;
+          border-color: #cbd5e1 !important;
         }
 
         /* Quick Add Form */
@@ -336,18 +365,25 @@ export default function DayDetailsModal({ visible, selectedDate, events = [], on
           padding: 14px;
           margin-bottom: 16px;
           border-radius: 14px;
-          border: 1px solid rgba(59, 130, 246, 0.4);
-          background: var(--bg-secondary, rgba(148, 163, 184, 0.08));
+          border: 1px solid rgba(59, 130, 246, 0.45);
+          background: rgba(148, 163, 184, 0.1);
           display: flex;
           flex-direction: column;
           gap: 10px;
+        }
+
+        [data-theme='light'] .day-quick-add-box,
+        .light-theme .day-quick-add-box,
+        .light .day-quick-add-box {
+          background: #f8fafc !important;
+          border-color: #93c5fd !important;
         }
 
         .day-quick-add-title {
           font-size: 13px;
           font-weight: 700;
           margin: 0;
-          color: var(--accent-primary, #3b82f6);
+          color: #2563eb;
         }
 
         .day-module-pills {
@@ -362,34 +398,50 @@ export default function DayDetailsModal({ visible, selectedDate, events = [], on
           gap: 5px;
           padding: 6px 10px;
           border-radius: 999px;
-          border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.3));
+          border: 1px solid rgba(148, 163, 184, 0.35);
           background: transparent;
-          color: var(--text-primary, inherit);
+          color: inherit;
           font-size: 12px;
           font-weight: 600;
           cursor: pointer;
         }
 
+        [data-theme='light'] .day-module-pill,
+        .light-theme .day-module-pill,
+        .light .day-module-pill {
+          background: #ffffff !important;
+          color: #1e293b !important;
+          border-color: #cbd5e1 !important;
+        }
+
         .day-module-pill.selected {
-          background: var(--accent-primary, #2563eb);
-          border-color: var(--accent-primary, #2563eb);
-          color: #ffffff;
+          background: #2563eb !important;
+          border-color: #2563eb !important;
+          color: #ffffff !important;
         }
 
         .day-quick-input {
           width: 100%;
           padding: 10px 12px;
           border-radius: 10px;
-          border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.35));
-          background: var(--bg-card, rgba(15, 23, 42, 0.45));
-          color: var(--text-primary, inherit);
+          border: 1px solid rgba(148, 163, 184, 0.4);
+          background: rgba(15, 23, 42, 0.35);
+          color: inherit;
           font-size: 13.5px;
           box-sizing: border-box;
           outline: none;
         }
 
+        [data-theme='light'] .day-quick-input,
+        .light-theme .day-quick-input,
+        .light .day-quick-input {
+          background: #ffffff !important;
+          color: #0f172a !important;
+          border-color: #cbd5e1 !important;
+        }
+
         .day-quick-input:focus {
-          border-color: var(--accent-primary, #3b82f6);
+          border-color: #2563eb !important;
         }
 
         .day-quick-row {
@@ -398,6 +450,7 @@ export default function DayDetailsModal({ visible, selectedDate, events = [], on
           justify-content: space-between;
           gap: 10px;
           font-size: 12.5px;
+          font-weight: 600;
         }
 
         .day-quick-btns {
@@ -411,12 +464,20 @@ export default function DayDetailsModal({ visible, selectedDate, events = [], on
         .day-btn-cancel {
           padding: 8px 14px;
           border-radius: 10px;
-          border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.35));
+          border: 1px solid rgba(148, 163, 184, 0.4);
           background: transparent;
-          color: var(--text-primary, inherit);
+          color: inherit;
           font-size: 13px;
           font-weight: 600;
           cursor: pointer;
+        }
+
+        [data-theme='light'] .day-btn-cancel,
+        .light-theme .day-btn-cancel,
+        .light .day-btn-cancel {
+          background: #ffffff !important;
+          color: #334155 !important;
+          border-color: #cbd5e1 !important;
         }
 
         .day-btn-save {
@@ -426,8 +487,8 @@ export default function DayDetailsModal({ visible, selectedDate, events = [], on
           padding: 8px 16px;
           border-radius: 10px;
           border: none;
-          background: var(--accent-primary, #2563eb);
-          color: #ffffff;
+          background: #2563eb;
+          color: #ffffff !important;
           font-size: 13px;
           font-weight: 700;
           cursor: pointer;
@@ -442,12 +503,13 @@ export default function DayDetailsModal({ visible, selectedDate, events = [], on
         .day-empty-box {
           padding: 28px 12px;
           text-align: center;
-          opacity: 0.72;
+          opacity: 0.78;
           display: flex;
           flex-direction: column;
           align-items: center;
           gap: 10px;
           font-size: 13.5px;
+          font-weight: 500;
         }
 
         .day-events-list {
@@ -459,11 +521,19 @@ export default function DayDetailsModal({ visible, selectedDate, events = [], on
         .day-event-card {
           padding: 12px;
           border-radius: 12px;
-          border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.25));
-          background: var(--bg-secondary, rgba(148, 163, 184, 0.08));
+          border: 1px solid rgba(148, 163, 184, 0.28);
+          background: rgba(148, 163, 184, 0.1);
           display: flex;
           align-items: center;
           gap: 10px;
+        }
+
+        [data-theme='light'] .day-event-card,
+        .light-theme .day-event-card,
+        .light .day-event-card {
+          background: #f8fafc !important;
+          border-color: #cbd5e1 !important;
+          color: #0f172a !important;
         }
 
         .day-event-dot {
@@ -494,16 +564,16 @@ export default function DayDetailsModal({ visible, selectedDate, events = [], on
 
         .day-event-detail {
           font-size: 12px;
-          opacity: 0.78;
+          opacity: 0.8;
         }
 
         .day-event-delete-btn {
           width: 32px;
           height: 32px;
           border-radius: 8px;
-          border: 1px solid rgba(239, 68, 68, 0.3);
+          border: 1px solid rgba(239, 68, 68, 0.35);
           background: rgba(239, 68, 68, 0.12);
-          color: #ef4444;
+          color: #dc2626 !important;
           display: inline-flex;
           align-items: center;
           justify-content: center;
