@@ -110,3 +110,14 @@ code {
   background: var(--code-bg);
 }
 
+.header-brand-logo {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  transform: scale(1.06);
+  border: 2px solid #a855f7;
+  box-shadow: 0 0 12px rgba(168, 85, 247, 0.45);
+  background: #070913;
+  flex-shrink: 0;
+}

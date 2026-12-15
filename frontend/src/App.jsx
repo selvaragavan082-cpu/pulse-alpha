@@ -69,3 +69,8 @@ export default function App() {
     </ThemeProvider>
   );
 }
+<img
+  src="/logo.png"
+  alt="PulseAlpha"
+  className="header-brand-logo"
+/>
