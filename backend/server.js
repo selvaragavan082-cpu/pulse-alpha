@@ -54,3 +54,5 @@ const filesRouter = require('./routes/files');
 app.use('/api/files', filesRouter);
 const aiHealthRouter = require('./routes/aiHealth');
 app.use('/api/ai/health', aiHealthRouter);
+const aiAssistantRoutes = require('./routes/aiAssistant');
+app.use('/api/ai/assistant', aiAssistantRoutes);
