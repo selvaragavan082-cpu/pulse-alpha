@@ -1,21 +1,14 @@
 import React, { useState } from 'react';
 import {
-  Activity,
   FileText,
   CalendarHeart,
   HeartPulse,
   TrendingUp,
   CheckSquare,
   Moon,
-  Sun,
-  LogIn,
-  LogOut,
-  Globe,
 } from 'lucide-react';
-import { useAuth } from '../context/AuthContext';
 import { useLifeData } from '../context/LifeDataContext';
 import { useLanguage } from '../context/LanguageContext';
-import { useTheme } from '../context/ThemeContext';
 import SmartCalendar from '../components/SmartCalendar';
 import DayDetailsModal from '../components/DayDetailsModal';
 import '../styles/HomeCalendar.css';
@@ -60,9 +53,7 @@ const SHORT_LIGHTS = {
 };
 
 export default function HomeCalendar({ onNavigate }) {
-  const { user, logout } = useAuth();
-  const { t, resetLanguage, language, preferredLang } = useLanguage();
-  const { theme, toggleTheme } = useTheme();
+  const { t, language, preferredLang } = useLanguage();
   const {
     documents,
     importantDates,
@@ -126,47 +117,6 @@ export default function HomeCalendar({ onNavigate }) {
 
   return (
     <div>
-      <header className="home-topbar" style={{ flexWrap: 'wrap', gap: '10px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
-          <Activity size={28} color="var(--accent-primary)" />
-          <div>
-            <h1 className="brand-title">PulseAlpha</h1>
-            <p className="brand-subtitle">
-              {user ? `${t('cloudSynced')} • ${user.name}` : t('brandSub')}
-            </p>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={toggleTheme}
-            title={theme === 'dark' ? 'Switch to Light Mode' : 'Switch to Dark Mode'}
-          >
-            {theme === 'dark' ? <Sun size={16} color="#facc15" /> : <Moon size={16} />}
-            <span>{theme === 'dark' ? 'Light' : 'Dark'}</span>
-          </button>
-
-          <button className="btn-secondary" onClick={resetLanguage} title={t('changeLang')}>
-            <Globe size={16} />
-            <span>{t('changeLang')}</span>
-          </button>
-
-          {user ? (
-            <button className="btn-secondary" onClick={logout}>
-              <LogOut size={16} />
-              <span>{t('logout')}</span>
-            </button>
-          ) : (
-            <button className="btn-secondary" onClick={() => onNavigate('login')}>
-              <LogIn size={16} />
-              <span>{t('cloudLogin')}</span>
-            </button>
-          )}
-        </div>
-      </header>
-
       {/* Short 4 Signal Lights Meaning */}
       <div className="short-light-guide">
         {lightsList.map((item) => (

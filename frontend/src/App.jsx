@@ -5,7 +5,6 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import { LifeDataProvider } from './context/LifeDataContext';
 import Navbar from './components/Navbar';
 import SleepReminderWatcher from './components/SleepReminderWatcher';
-import HomeMasterAI from './components/HomeMasterAI';
 import LanguageSelect from './pages/LanguageSelect';
 import HomeCalendar from './pages/HomeCalendar';
 import Documents from './pages/Documents';
@@ -36,14 +35,7 @@ function PulseWorkspace() {
 
       {activePage === 'login' && <Login onNavigate={setActivePage} />}
       {activePage === 'register' && <Register onNavigate={setActivePage} />}
-
-      {activePage === 'home' && (
-        <>
-          <HomeMasterAI />
-          <HomeCalendar onNavigate={setActivePage} />
-        </>
-      )}
-
+      {activePage === 'home' && <HomeCalendar onNavigate={setActivePage} />}
       {activePage === 'documents' && <Documents onBack={() => setActivePage('home')} />}
       {activePage === 'dates' && <ImportantDates onBack={() => setActivePage('home')} />}
       {activePage === 'health' && <Health onBack={() => setActivePage('home')} />}
