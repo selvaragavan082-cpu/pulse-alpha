@@ -22,7 +22,8 @@ import { useLifeData } from '../context/LifeDataContext';
 import { useLanguage } from '../context/LanguageContext';
 import { getStatusLight } from '../utils/dateHelpers';
 import DocumentVaultLockModal, {
-  LOCAL_VAULT_LOCK_KEY,
+  resolveCurrentUserKey,
+  getVaultStorageKey,
 } from '../components/DocumentVaultLockModal';
 
 const RENDER_BACKEND_URL = 'https://pulse-alpha-z67o.onrender.com';
@@ -31,7 +32,7 @@ const DOC_TEXT = {
   en: {
     back: 'Back',
     pageTitle: 'Cloud Documents & Media',
-    pageSub: 'Auto-detects Document Name & Expiry Date • Synced to Cloud with PIN / Pattern Lock',
+    pageSub: 'Auto-detects Document Name & Expiry Date • Per-account PIN / Pattern lock',
     titleLabel: 'Title / Document Name (Auto-Detected)',
     titlePlaceholder: 'e.g., Passport, Driving License, College ID, Notes PDF...',
     fileLabel: 'Choose Photo, Video, or Document (Auto-Scans Name & Expiry Date)',
@@ -63,7 +64,7 @@ const DOC_TEXT = {
   ta: {
     back: 'பின்செல்',
     pageTitle: 'டாக்குமெண்ட்ஸ் & மீடியா (Cloud + Auto-Scan)',
-    pageSub: 'டாக்குமெண்ட் பெயர் & Expiry Date தானாக எடுத்துக்கொள்ளும் • PIN / Pattern லாக் பாதுகாப்புடன்',
+    pageSub: 'டாக்குமெண்ட் பெயர் & Expiry Date தானாக எடுக்கும் • ஒவ்வொரு ஈமெயிலுக்கும் தனி PIN / Pattern லாக்',
     titleLabel: 'டாக்குமெண்ட் பெயர் (தானாக எடுக்கும்)',
     titlePlaceholder: 'உதா: Passport, Driving License, ID Card, Notes PDF...',
     fileLabel: 'போட்டோ, வீடியோ அல்லது டாக்குமெண்ட் தேர்ந்தெடுங்க (பெயர் & Expiry Date தானாக ஸ்கேன் ஆகும்)',
@@ -95,7 +96,7 @@ const DOC_TEXT = {
   hi: {
     back: 'वापस',
     pageTitle: 'क्लाउड दस्तावेज़ और मीडिया',
-    pageSub: 'दस्तावेज़ का नाम और समाप्ति तिथि अपने आप स्कैन करें • PIN / Pattern लॉक के साथ सुरक्षित',
+    pageSub: 'दस्तावेज़ का नाम और समाप्ति तिथि अपने आप स्कैन करें • प्रत्येक ईमेल के लिए अलग PIN / Pattern लॉक',
     titleLabel: 'दस्तावेज़ का नाम (ऑटो-स्कैन)',
     titlePlaceholder: 'जैसे: पासपोर्ट, ड्राइविंग लाइसेंस, आईडी कार्ड, PDF...',
     fileLabel: 'फ़ोटो, वीडियो या दस्तावेज़ चुनें (नाम और Expiry Date अपने आप स्कैन होगा)',
@@ -227,9 +228,12 @@ function getExpiryBadgeInfo(expiryDateStr) {
 }
 
 export default function Documents({ onBack }) {
-  const { documents, addDocument, deleteDocument } = useLifeData();
+  const lifeData = useLifeData() || {};
+  const { documents, addDocument, deleteDocument } = lifeData;
   const { language, preferredLang } = useLanguage();
   const fileInputRef = useRef(null);
+
+  const currentUserKey = useMemo(() => resolveCurrentUserKey(lifeData), [lifeData]);
 
   const [title, setTitle] = useState('');
   const [expiryDate, setExpiryDate] = useState('');
@@ -248,15 +252,7 @@ export default function Documents({ onBack }) {
   const [brokenIds, setBrokenIds] = useState({});
   const [downloadingId, setDownloadingId] = useState(null);
 
-  // Document Vault Lock States (PIN / Pattern + Security Questions)
-  const [lockConfig, setLockConfig] = useState(() => {
-    try {
-      const saved = localStorage.getItem(LOCAL_VAULT_LOCK_KEY);
-      return saved ? JSON.parse(saved) : { hasLock: false };
-    } catch {
-      return { hasLock: false };
-    }
-  });
+  const [lockConfig, setLockConfig] = useState({ hasLock: false });
   const [pendingAction, setPendingAction] = useState(null);
 
   const activeLang = language || preferredLang || 'en';
@@ -264,38 +260,71 @@ export default function Documents({ onBack }) {
   const backendOrigin = getBackendOrigin();
 
   useEffect(() => {
-    const fetchCloudLock = async () => {
+    try {
+      localStorage.removeItem('pulse_doc_vault_lock_v1');
+    } catch {
+      // Ignore
+    }
+
+    const perUserStorageKey = getVaultStorageKey(currentUserKey);
+    let localInitial = { hasLock: false };
+    try {
+      const saved = localStorage.getItem(perUserStorageKey);
+      if (saved) {
+        localInitial = JSON.parse(saved);
+      }
+    } catch {
+      localInitial = { hasLock: false };
+    }
+    setLockConfig(localInitial);
+
+    const fetchCloudLockForUser = async () => {
       try {
         const token =
           localStorage.getItem('token') ||
           localStorage.getItem('authToken') ||
           localStorage.getItem('pulse_token');
 
-        const res = await fetch(`${backendOrigin}/api/files/lock`, {
-          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        const url = `${backendOrigin}/api/files/lock?ownerKey=${encodeURIComponent(
+          currentUserKey
+        )}`;
+
+        const res = await fetch(url, {
+          headers: {
+            ...(token ? { Authorization: `Bearer ${token}` } : {}),
+            'x-user-key': currentUserKey,
+          },
         });
         if (!res.ok) return;
         const data = await res.json();
-        setLockConfig((prev) => {
-          const merged = {
-            ...prev,
-            hasLock: Boolean(data.hasLock),
-            lockType: data.lockType || prev.lockType,
-            questions: data.questions || prev.questions,
-          };
-          try {
-            localStorage.setItem(LOCAL_VAULT_LOCK_KEY, JSON.stringify(merged));
-          } catch {
-            // Ignore
+
+        const synced = data.hasLock
+          ? {
+              ...localInitial,
+              hasLock: true,
+              ownerKey: currentUserKey,
+              lockType: data.lockType,
+              questions: data.questions || localInitial.questions,
+            }
+          : { hasLock: false };
+
+        setLockConfig(synced);
+        try {
+          if (synced.hasLock) {
+            localStorage.setItem(perUserStorageKey, JSON.stringify(synced));
+          } else {
+            localStorage.removeItem(perUserStorageKey);
           }
-          return merged;
-        });
+        } catch {
+          // Ignore
+        }
       } catch {
-        // Keep local lock config if offline
+        // Keep per-user local config if offline
       }
     };
-    fetchCloudLock();
-  }, [backendOrigin]);
+
+    fetchCloudLockForUser();
+  }, [backendOrigin, currentUserKey]);
 
   const markBroken = (id) => {
     setBrokenIds((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
@@ -309,7 +338,6 @@ export default function Documents({ onBack }) {
     let detectedDate = '';
     let detectedNotes = '';
 
-    // 1. Try existing frontend ocrDateExtractor.js first
     try {
       const ocrMod = await import('../utils/ocrDateExtractor');
       const extractorFn =
@@ -353,7 +381,6 @@ export default function Documents({ onBack }) {
       // Proceed to backend smart OCR
     }
 
-    // 2. Call backend AI OCR scanner for image or PDF
     const isScannable =
       file.type.startsWith('image/') || file.type === 'application/pdf';
     if (isScannable && (!detectedTitle || !detectedDate)) {
@@ -756,6 +783,10 @@ export default function Documents({ onBack }) {
           white-space: nowrap;
         }
 
+        .docs-hidden-input {
+          display: none;
+        }
+
         .docs-ocr-banner {
           display: inline-flex;
           align-items: center;
@@ -879,6 +910,13 @@ export default function Documents({ onBack }) {
           width: 100%;
         }
 
+        .docs-empty-msg {
+          text-align: center;
+          opacity: 0.75;
+          padding: 28px 12px;
+          margin: 0;
+        }
+
         .docs-cards-grid {
           display: grid;
           grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
@@ -932,6 +970,12 @@ export default function Documents({ onBack }) {
           font-weight: 700;
         }
 
+        .doc-protected-sublabel {
+          font-size: 11.5px;
+          color: #cbd5e1;
+          font-weight: 600;
+        }
+
         .doc-type-badge {
           position: absolute;
           top: 8px;
@@ -956,6 +1000,11 @@ export default function Documents({ onBack }) {
           font-weight: 600;
           padding: 12px;
           text-align: center;
+        }
+
+        .doc-missing-text {
+          color: #d97706;
+          font-weight: 600;
         }
 
         .doc-card-body {
@@ -1048,10 +1097,16 @@ export default function Documents({ onBack }) {
           font-size: 12.5px;
           font-weight: 700;
           cursor: pointer;
+          text-decoration: none;
         }
 
         .doc-btn-view:hover {
           background: rgba(59, 130, 246, 0.24);
+        }
+
+        .doc-btn-newtab {
+          color: #60a5fa;
+          text-decoration: none;
         }
 
         .doc-btn-download {
@@ -1166,6 +1221,11 @@ export default function Documents({ onBack }) {
           background: #ffffff;
         }
 
+        .doc-preview-missing-text {
+          margin: 0;
+          font-size: 14px;
+        }
+
         .spin-icon {
           animation: spin360 1s linear infinite;
         }
@@ -1190,7 +1250,6 @@ export default function Documents({ onBack }) {
         }
       `}</style>
 
-      {/* Top Header */}
       <div className="docs-top-bar">
         <div className="docs-title-wrap">
           {onBack && (
@@ -1215,7 +1274,6 @@ export default function Documents({ onBack }) {
         </span>
       </div>
 
-      {/* Cloud Upload + Auto OCR Form */}
       <form className="docs-upload-card" onSubmit={handleSubmit}>
         <div className="docs-field full-span">
           <label className="docs-label">{copy.fileLabel}</label>
@@ -1252,13 +1310,12 @@ export default function Documents({ onBack }) {
               ref={fileInputRef}
               type="file"
               accept="image/*,video/*,.pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.txt,.zip"
-              style={{ display: 'none' }}
+              className="docs-hidden-input"
               onChange={handleFileChange}
             />
           </div>
         </div>
 
-        {/* Auto OCR Scanning / Detection Status */}
         {scanningOcr && (
           <div className="docs-ocr-banner">
             <Loader2 className="spin-icon" size={15} />
@@ -1333,7 +1390,6 @@ export default function Documents({ onBack }) {
         </button>
       </form>
 
-      {/* Filter Pills + Search */}
       <div className="docs-toolbar">
         <div className="docs-filter-pills">
           <button
@@ -1378,11 +1434,8 @@ export default function Documents({ onBack }) {
         </div>
       </div>
 
-      {/* Cloud Saved Items List (Protected by PIN / Pattern Lock + Expiry Status Light) */}
       {filteredDocs.length === 0 ? (
-        <p style={{ textAlign: 'center', opacity: 0.75, padding: '28px 12px' }}>
-          {copy.emptyMsg}
-        </p>
+        <p className="docs-empty-msg">{copy.emptyMsg}</p>
       ) : (
         <div className="docs-cards-grid">
           {filteredDocs.map((item) => {
@@ -1426,16 +1479,12 @@ export default function Documents({ onBack }) {
                     ) : item.category === 'VIDEO' ? (
                       <>
                         <Film color="#a855f7" size={40} />
-                        <span style={{ fontSize: 11.5, color: '#cbd5e1', fontWeight: 600 }}>
-                          Protected Video
-                        </span>
+                        <span className="doc-protected-sublabel">Protected Video</span>
                       </>
                     ) : (
                       <>
                         <FileText color="#38bdf8" size={40} />
-                        <span style={{ fontSize: 11.5, color: '#cbd5e1', fontWeight: 600 }}>
-                          Protected Document
-                        </span>
+                        <span className="doc-protected-sublabel">Protected Document</span>
                       </>
                     )}
                   </div>
@@ -1457,9 +1506,7 @@ export default function Documents({ onBack }) {
                           <span>{copy.cloudBadge}</span>
                         </span>
                       ) : isBroken ? (
-                        <span style={{ color: '#d97706', fontWeight: 600 }}>
-                          {copy.missingBadge}
-                        </span>
+                        <span className="doc-missing-text">{copy.missingBadge}</span>
                       ) : null}
 
                       {item.fileSize > 0 && <span>• {formatBytes(item.fileSize)}</span>}
@@ -1469,7 +1516,6 @@ export default function Documents({ onBack }) {
                   </div>
                 </div>
 
-                {/* Protected View, Download & Delete Buttons */}
                 <div className="doc-card-actions">
                   {hasFile && (
                     <>
@@ -1512,10 +1558,10 @@ export default function Documents({ onBack }) {
         </div>
       )}
 
-      {/* PIN / Pattern Setup, Unlock & Forgot Password Modal */}
       <DocumentVaultLockModal
         isOpen={Boolean(pendingAction)}
         actionType={pendingAction ? pendingAction.type : 'VIEW'}
+        userKey={currentUserKey}
         backendOrigin={backendOrigin}
         lockConfig={lockConfig}
         onLockUpdated={(updated) => setLockConfig(updated)}
@@ -1523,7 +1569,6 @@ export default function Documents({ onBack }) {
         onClose={() => setPendingAction(null)}
       />
 
-      {/* Full In-App Preview Modal (Shown only after PIN/Pattern unlock) */}
       {previewItem && (
         <div className="doc-preview-backdrop" onClick={() => setPreviewItem(null)}>
           <div className="doc-preview-modal" onClick={(e) => e.stopPropagation()}>
@@ -1543,8 +1588,7 @@ export default function Documents({ onBack }) {
                   href={previewItem.resolvedUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="doc-btn-view"
-                  style={{ textDecoration: 'none', color: '#60a5fa' }}
+                  className="doc-btn-view doc-btn-newtab"
                 >
                   <ExternalLink size={14} />
                   <span>{copy.openNewTab}</span>
@@ -1565,7 +1609,7 @@ export default function Documents({ onBack }) {
               {brokenIds[previewItem.id] ? (
                 <div className="doc-missing-fallback">
                   <AlertCircle color="#f59e0b" size={40} />
-                  <p style={{ margin: 0, fontSize: 14 }}>{copy.missingBadge}</p>
+                  <p className="doc-preview-missing-text">{copy.missingBadge}</p>
                 </div>
               ) : previewItem.category === 'PHOTO' ? (
                 <img
