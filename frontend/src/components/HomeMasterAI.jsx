@@ -10,6 +10,13 @@ import {
   ChevronDown,
   ChevronUp,
   HelpCircle,
+  ExternalLink,
+  FolderOpen,
+  HeartPulse,
+  Moon,
+  CheckSquare,
+  Briefcase,
+  CalendarDays,
 } from 'lucide-react';
 import { useLifeData } from '../context/LifeDataContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -39,7 +46,39 @@ const QUICK_PROMPTS = [
   'இந்த App முழுசா எப்படி யூஸ் பண்றது?',
 ];
 
-export default function HomeMasterAI() {
+const MODULE_SHORTCUTS = [
+  { key: 'documents', label: 'Documents', icon: FolderOpen },
+  { key: 'dates', label: 'Dates', icon: CalendarDays },
+  { key: 'todo', label: 'To-Do', icon: CheckSquare },
+  { key: 'health', label: 'Health AI', icon: HeartPulse },
+  { key: 'career', label: 'Career', icon: Briefcase },
+  { key: 'sleep', label: 'Sleep', icon: Moon },
+];
+
+function detectTargetModule(text = '') {
+  const t = text.toLowerCase();
+  if (/(document|doc|pdf|passport|license|aadhaar|pan|file|டாக்குமெண்ட்|பத்திரம்)/.test(t)) {
+    return { key: 'documents', label: 'Open Documents' };
+  }
+  if (/(health|diet|food|alarm|fever|headache|ஹெல்த்|உடம்பு|அலாரம்)/.test(t)) {
+    return { key: 'health', label: 'Open Health & Diet AI' };
+  }
+  if (/(sleep|bedtime|wake|nap|தூக்கம்|தூங்க)/.test(t)) {
+    return { key: 'sleep', label: 'Open Sleep Control' };
+  }
+  if (/(todo|to-do|task|work|வேலை|டாஸ்க்)/.test(t)) {
+    return { key: 'todo', label: 'Open To-Do' };
+  }
+  if (/(career|job|internship|resume|skill|கரியர்|வேலைவாய்ப்பு)/.test(t)) {
+    return { key: 'career', label: 'Open Career' };
+  }
+  if (/(important date|birthday|anniversary|முக்கிய நாள்|பிறந்தநாள்)/.test(t)) {
+    return { key: 'dates', label: 'Open Important Dates' };
+  }
+  return null;
+}
+
+export default function HomeMasterAI({ onNavigate }) {
   const lifeData = useLifeData() || {};
   const { language, preferredLang } = useLanguage() || {};
   const activeLang = language || preferredLang || 'en';
@@ -54,7 +93,8 @@ export default function HomeMasterAI() {
     {
       id: 'welcome-msg',
       role: 'ai',
-      text: 'வணக்கம்! நான் உங்க PulseAlpha Master AI. Calendar தேதிகள், Documents, To-Do வேலைகள், Career, Health, Sleep பத்தி எது வேணாலும் கேளுங்க — இல்லன்னா App யூஸ் பண்ற Tutorial கேளுங்க!',
+      text: 'வணக்கம்! நான் உங்க PulseAlpha Master AI. Calendar தேதிகள், Documents, To-Do, Career, Health, Sleep பத்தி எது வேணாலும் கேளுங்க — இல்லன்னா எந்த மாடியூலை வேணாலும் இங்க இருந்தே ஓப்பன் பண்ணுங்க!',
+      actionModule: null,
     },
   ]);
 
@@ -99,6 +139,12 @@ export default function HomeMasterAI() {
   const sendQuestion = async (overrideText) => {
     const cleanText = String(overrideText ?? input).trim();
     if (!cleanText || loading) return;
+
+    const matchedModule = detectTargetModule(cleanText);
+    const wantsDirectOpen =
+      onNavigate &&
+      matchedModule &&
+      /(open|go to|show|navigate|திற|ஓப்பன்|காட்டு|போ)/.test(cleanText.toLowerCase());
 
     const userMsg = {
       id: `u-${Date.now()}`,
@@ -146,8 +192,13 @@ export default function HomeMasterAI() {
           id: `ai-${Date.now()}`,
           role: 'ai',
           text: data.reply || 'பதில் கிடைக்கவில்லை. மீண்டும் முயற்சிக்கவும்.',
+          actionModule: matchedModule,
         },
       ]);
+
+      if (wantsDirectOpen) {
+        setTimeout(() => onNavigate(matchedModule.key), 900);
+      }
     } catch (err) {
       setMessages((prev) => [
         ...prev,
@@ -155,6 +206,7 @@ export default function HomeMasterAI() {
           id: `err-${Date.now()}`,
           role: 'ai',
           text: `சிறிய பிழை: ${err.message || 'Server connect ஆகல. கொஞ்சம் கழித்து ட்ரை பண்ணுங்க.'}`,
+          actionModule: matchedModule,
         },
       ]);
     } finally {
@@ -219,15 +271,15 @@ export default function HomeMasterAI() {
         .home-master-ai-card {
           width: 100%;
           max-width: 980px;
-          margin: 0 auto 18px auto;
+          margin: 14px auto 18px auto;
           border-radius: 16px;
-          border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.28));
+          border: 1.5px solid rgba(59, 130, 246, 0.45);
           background: var(--bg-card, rgba(255, 255, 255, 0.04));
           padding: 14px 16px;
           box-sizing: border-box;
           display: flex;
           flex-direction: column;
-          gap: 12px;
+          gap: 11px;
         }
 
         .home-ai-header {
@@ -261,9 +313,6 @@ export default function HomeMasterAI() {
           margin: 0;
           font-size: 15.5px;
           font-weight: 800;
-          display: flex;
-          align-items: center;
-          gap: 6px;
         }
 
         .home-ai-sub {
@@ -292,6 +341,40 @@ export default function HomeMasterAI() {
           cursor: pointer;
         }
 
+        .home-ai-modules-bar {
+          display: flex;
+          align-items: center;
+          gap: 6px;
+          flex-wrap: wrap;
+          padding-bottom: 4px;
+          border-bottom: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.2));
+        }
+
+        .home-ai-module-label {
+          font-size: 11.5px;
+          font-weight: 700;
+          opacity: 0.75;
+          margin-right: 2px;
+        }
+
+        .home-ai-module-btn {
+          padding: 5px 10px;
+          border-radius: 8px;
+          border: 1px solid rgba(16, 185, 129, 0.4);
+          background: rgba(16, 185, 129, 0.12);
+          color: #10b981;
+          font-size: 11.5px;
+          font-weight: 700;
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          cursor: pointer;
+        }
+
+        .home-ai-module-btn:hover {
+          background: rgba(16, 185, 129, 0.22);
+        }
+
         .home-ai-chips {
           display: flex;
           align-items: center;
@@ -318,7 +401,7 @@ export default function HomeMasterAI() {
         }
 
         .home-ai-messages {
-          max-height: 250px;
+          max-height: 240px;
           overflow-y: auto;
           display: flex;
           flex-direction: column;
@@ -368,6 +451,9 @@ export default function HomeMasterAI() {
           line-height: 1.5;
           white-space: pre-line;
           word-break: break-word;
+          display: flex;
+          flex-direction: column;
+          gap: 7px;
         }
 
         .home-ai-bubble.ai {
@@ -378,6 +464,21 @@ export default function HomeMasterAI() {
         .home-ai-bubble.user {
           background: #2563eb;
           color: #ffffff;
+        }
+
+        .home-ai-jump-btn {
+          align-self: flex-start;
+          padding: 5px 10px;
+          border-radius: 8px;
+          border: 1px solid rgba(59, 130, 246, 0.45);
+          background: rgba(59, 130, 246, 0.16);
+          color: #3b82f6;
+          font-size: 11.5px;
+          font-weight: 700;
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          cursor: pointer;
         }
 
         .home-ai-form {
@@ -459,18 +560,15 @@ export default function HomeMasterAI() {
         }
       `}</style>
 
-      {/* Top Header */}
       <div className="home-ai-header">
         <div className="home-ai-title-box">
           <div className="home-ai-icon-badge">
             <Sparkles size={18} />
           </div>
           <div>
-            <h3 className="home-ai-title">
-              <span>PulseAlpha Master AI Assistant</span>
-            </h3>
+            <h3 className="home-ai-title">PulseAlpha Master AI Assistant</h3>
             <p className="home-ai-sub">
-              Calendar • Documents • To-Do • Career • Health • Sleep • Full App Tutorial
+              All Modules Connected • Ask Anything • Open Any Module • App Tutorial
             </p>
           </div>
         </div>
@@ -501,6 +599,27 @@ export default function HomeMasterAI() {
 
       {isOpen && (
         <>
+          {/* Direct Module Explorer inside AI */}
+          {onNavigate && (
+            <div className="home-ai-modules-bar">
+              <span className="home-ai-module-label">Explore Modules:</span>
+              {MODULE_SHORTCUTS.map((mod) => {
+                const IconComp = mod.icon;
+                return (
+                  <button
+                    key={mod.key}
+                    type="button"
+                    className="home-ai-module-btn"
+                    onClick={() => onNavigate(mod.key)}
+                  >
+                    <IconComp size={13} />
+                    <span>{mod.label}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+
           {/* Quick Suggestion Chips */}
           <div className="home-ai-chips">
             {QUICK_PROMPTS.map((q, idx) => (
@@ -523,7 +642,19 @@ export default function HomeMasterAI() {
                 <div className={`home-ai-avatar ${m.role}`}>
                   {m.role === 'ai' ? <Bot size={15} /> : <User size={15} />}
                 </div>
-                <div className={`home-ai-bubble ${m.role}`}>{m.text}</div>
+                <div className={`home-ai-bubble ${m.role}`}>
+                  <span>{m.text}</span>
+                  {m.role === 'ai' && m.actionModule && onNavigate && (
+                    <button
+                      type="button"
+                      className="home-ai-jump-btn"
+                      onClick={() => onNavigate(m.actionModule.key)}
+                    >
+                      <ExternalLink size={12} />
+                      <span>{m.actionModule.label}</span>
+                    </button>
+                  )}
+                </div>
               </div>
             ))}
 

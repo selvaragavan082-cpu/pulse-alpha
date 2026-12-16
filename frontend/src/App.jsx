@@ -37,9 +37,9 @@ function PulseWorkspace() {
       {activePage === 'login' && <Login onNavigate={setActivePage} />}
       {activePage === 'register' && <Register onNavigate={setActivePage} />}
 
-      {activePage === 'home' && (
+    {activePage === 'home' && (
         <>
-          <HomeMasterAI />
+          <HomeMasterAI onNavigate={setActivePage} />
           <HomeCalendar onNavigate={setActivePage} />
         </>
       )}
