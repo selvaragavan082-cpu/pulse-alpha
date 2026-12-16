@@ -13,7 +13,7 @@ import ImportantDates from './pages/ImportantDates';
 import Health from './pages/Health';
 import Career from './pages/Career';
 import Todo from './pages/Todo';
-import Sleep from './pages/Sleep';
+import SleepControl from './pages/SleepControl';
 import Login from './pages/Login';
 import Register from './pages/Register';
 
@@ -49,7 +49,7 @@ function PulseWorkspace() {
       {activePage === 'health' && <Health onBack={() => setActivePage('home')} />}
       {activePage === 'career' && <Career onBack={() => setActivePage('home')} />}
       {activePage === 'todo' && <Todo onBack={() => setActivePage('home')} />}
-      {activePage === 'sleep' && <Sleep onBack={() => setActivePage('home')} />}
+      {activePage === 'sleep' && <SleepControl onBack={() => setActivePage('home')} />}
 
       <SleepReminderWatcher />
     </div>

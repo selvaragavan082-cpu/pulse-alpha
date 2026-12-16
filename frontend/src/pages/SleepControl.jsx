@@ -29,7 +29,7 @@ function safeTodayKey() {
   ).padStart(2, '0')}`;
 }
 
-export default function Sleep({ onBack }) {
+export default function SleepControl({ onBack }) {
   const lifeData = useLifeData() || {};
   const { sleepLogs, addSleepLog, deleteSleepLog } = lifeData;
 
@@ -59,7 +59,6 @@ export default function Sleep({ onBack }) {
       : 'default'
   );
 
-  // Daily Sleep Log Form States
   const [logDate, setLogDate] = useState(() => safeTodayKey());
   const [hoursSlept, setHoursSlept] = useState('7.5');
   const [quality, setQuality] = useState('Good');
@@ -398,7 +397,6 @@ export default function Sleep({ onBack }) {
         </div>
       </div>
 
-      {/* 1. Repeating Bedtime Notification Settings */}
       <div className="sleep-card">
         <div className="sleep-card-header">
           <span className="sleep-card-title">
@@ -506,7 +504,6 @@ export default function Sleep({ onBack }) {
         </div>
       </div>
 
-      {/* 2. Daily Sleep Log Form */}
       <form className="sleep-card" onSubmit={handleAddLog}>
         <span className="sleep-card-title">
           <Clock size={16} color="#3b82f6" />
@@ -569,7 +566,6 @@ export default function Sleep({ onBack }) {
         </button>
       </form>
 
-      {/* 3. Saved Sleep History */}
       <div className="sleep-logs-list">
         {combinedLogs.length === 0 ? (
           <p style={{ textAlign: 'center', opacity: 0.75, padding: '20px 10px' }}>
