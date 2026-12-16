@@ -17,6 +17,7 @@ import {
   ShieldCheck,
   Sparkles,
   Loader2,
+  HardDrive,
 } from 'lucide-react';
 import { useLifeData } from '../context/LifeDataContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -27,12 +28,17 @@ import DocumentVaultLockModal, {
 } from '../components/DocumentVaultLockModal';
 
 const RENDER_BACKEND_URL = 'https://pulse-alpha-z67o.onrender.com';
+const TOTAL_CLOUD_STORAGE_BYTES = 512 * 1024 * 1024; // 512 MB MongoDB Atlas Free Tier
 
 const DOC_TEXT = {
   en: {
     back: 'Back',
     pageTitle: 'Cloud Documents & Media',
     pageSub: 'Auto-detects Document Name & Expiry Date • Per-account PIN / Pattern lock',
+    storageTitle: 'Cloud Storage',
+    storageUsedLabel: 'used',
+    storageFreeLabel: 'free',
+    storageFullErr: 'Cloud storage limit (512 MB) reached! Please delete old files before uploading.',
     titleLabel: 'Title / Document Name (Auto-Detected)',
     titlePlaceholder: 'e.g., Passport, Driving License, College ID, Notes PDF...',
     fileLabel: 'Choose Photo, Video, or Document (Auto-Scans Name & Expiry Date)',
@@ -65,6 +71,10 @@ const DOC_TEXT = {
     back: 'பின்செல்',
     pageTitle: 'டாக்குமெண்ட்ஸ் & மீடியா (Cloud + Auto-Scan)',
     pageSub: 'டாக்குமெண்ட் பெயர் & Expiry Date தானாக எடுக்கும் • ஒவ்வொரு ஈமெயிலுக்கும் தனி PIN / Pattern லாக்',
+    storageTitle: 'கிளவுட் ஸ்டோரேஜ் (Cloud Storage)',
+    storageUsedLabel: 'பயன்படுத்தியது',
+    storageFreeLabel: 'மீதம் உள்ளது',
+    storageFullErr: 'கிளவுட் ஸ்டோரேஜ் (512 MB) நிறைந்துவிட்டது! பழைய ஃபைல்களை டெலீட் செய்துவிட்டு அப்லோட் பண்ணுங்க.',
     titleLabel: 'டாக்குமெண்ட் பெயர் (தானாக எடுக்கும்)',
     titlePlaceholder: 'உதா: Passport, Driving License, ID Card, Notes PDF...',
     fileLabel: 'போட்டோ, வீடியோ அல்லது டாக்குமெண்ட் தேர்ந்தெடுங்க (பெயர் & Expiry Date தானாக ஸ்கேன் ஆகும்)',
@@ -97,6 +107,10 @@ const DOC_TEXT = {
     back: 'वापस',
     pageTitle: 'क्लाउड दस्तावेज़ और मीडिया',
     pageSub: 'दस्तावेज़ का नाम और समाप्ति तिथि अपने आप स्कैन करें • प्रत्येक ईमेल के लिए अलग PIN / Pattern लॉक',
+    storageTitle: 'क्लाउड स्टोरेज (Cloud Storage)',
+    storageUsedLabel: 'उपयोग किया गया',
+    storageFreeLabel: 'शेष उपलब्ध',
+    storageFullErr: 'क्लाउड स्टोरेज सीमा (512 MB) पूरी हो गई है! अपलोड करने से पहले पुरानी फ़ाइलें हटाएं।',
     titleLabel: 'दस्तावेज़ का नाम (ऑटो-स्कैन)',
     titlePlaceholder: 'जैसे: पासपोर्ट, ड्राइविंग लाइसेंस, आईडी कार्ड, PDF...',
     fileLabel: 'फ़ोटो, वीडियो या दस्तावेज़ चुनें (नाम और Expiry Date अपने आप स्कैन होगा)',
@@ -159,10 +173,10 @@ function getFileCategory(mimeType = '', fileName = '', url = '') {
 
 function formatBytes(bytes) {
   const num = Number(bytes);
-  if (!num || Number.isNaN(num)) return '';
+  if (!num || Number.isNaN(num) || num <= 0) return '0 B';
   if (num < 1024) return `${num} B`;
   if (num < 1024 * 1024) return `${(num / 1024).toFixed(1)} KB`;
-  return `${(num / (1024 * 1024)).toFixed(1)} MB`;
+  return `${(num / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 function inferTitleFromTextOrName(rawText = '', fileName = '') {
@@ -258,6 +272,32 @@ export default function Documents({ onBack }) {
   const activeLang = language || preferredLang || 'en';
   const copy = DOC_TEXT[activeLang] || DOC_TEXT.en;
   const backendOrigin = getBackendOrigin();
+
+  // Calculate Used & Total Cloud Storage
+  const storageStats = useMemo(() => {
+    const usedBytes = (documents || []).reduce((acc, doc) => {
+      const sz = Number(doc.fileSize) || 0;
+      return acc + (sz > 0 ? sz : 0);
+    }, 0);
+
+    const remainingBytes = Math.max(0, TOTAL_CLOUD_STORAGE_BYTES - usedBytes);
+    const percentUsed = Math.min(
+      100,
+      Number(((usedBytes / TOTAL_CLOUD_STORAGE_BYTES) * 100).toFixed(1))
+    );
+
+    let barColor = '#22c55e'; // Green
+    if (percentUsed >= 90) barColor = '#ef4444'; // Red
+    else if (percentUsed >= 70) barColor = '#f59e0b'; // Amber
+
+    return {
+      usedBytes,
+      remainingBytes,
+      totalBytes: TOTAL_CLOUD_STORAGE_BYTES,
+      percentUsed,
+      barColor,
+    };
+  }, [documents]);
 
   useEffect(() => {
     try {
@@ -488,6 +528,14 @@ export default function Documents({ onBack }) {
     const cleanTitle = title.trim() || (selectedFile ? selectedFile.name : '');
     if (!cleanTitle && !selectedFile) return;
 
+    if (
+      selectedFile &&
+      storageStats.usedBytes + selectedFile.size > TOTAL_CLOUD_STORAGE_BYTES
+    ) {
+      setUploadError(copy.storageFullErr);
+      return;
+    }
+
     setUploading(true);
     setUploadProgress(0);
     setUploadError('');
@@ -656,7 +704,7 @@ export default function Documents({ onBack }) {
           align-items: center;
           justify-content: space-between;
           gap: 12px;
-          margin-bottom: 16px;
+          margin-bottom: 14px;
           flex-wrap: wrap;
         }
 
@@ -689,6 +737,53 @@ export default function Documents({ onBack }) {
           color: #3b82f6;
           font-size: 12px;
           font-weight: 700;
+        }
+
+        .docs-storage-card {
+          padding: 13px 16px;
+          border-radius: 15px;
+          border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.28));
+          background: var(--bg-card, rgba(255, 255, 255, 0.04));
+          margin-bottom: 16px;
+          display: flex;
+          flex-direction: column;
+          gap: 8px;
+        }
+
+        .docs-storage-top {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 10px;
+          flex-wrap: wrap;
+        }
+
+        .docs-storage-left {
+          display: inline-flex;
+          align-items: center;
+          gap: 8px;
+          font-size: 13.5px;
+          font-weight: 800;
+        }
+
+        .docs-storage-numbers {
+          font-size: 12.5px;
+          font-weight: 700;
+          opacity: 0.88;
+        }
+
+        .docs-storage-track {
+          width: 100%;
+          height: 9px;
+          border-radius: 999px;
+          background: rgba(148, 163, 184, 0.2);
+          overflow: hidden;
+        }
+
+        .docs-storage-fill {
+          height: 100%;
+          border-radius: 999px;
+          transition: width 0.3s ease, background-color 0.3s ease;
         }
 
         .docs-upload-card {
@@ -1272,6 +1367,32 @@ export default function Documents({ onBack }) {
               : copy.lockNotSetBadge}
           </span>
         </span>
+      </div>
+
+      {/* Cloud Storage Usage & Total Capacity Bar */}
+      <div className="docs-storage-card">
+        <div className="docs-storage-top">
+          <span className="docs-storage-left">
+            <HardDrive size={16} color={storageStats.barColor} />
+            <span>{copy.storageTitle}</span>
+          </span>
+
+          <span className="docs-storage-numbers">
+            <strong>{formatBytes(storageStats.usedBytes)}</strong> {copy.storageUsedLabel} /{' '}
+            <strong>512 MB</strong> Total ({formatBytes(storageStats.remainingBytes)}{' '}
+            {copy.storageFreeLabel} • {storageStats.percentUsed}%)
+          </span>
+        </div>
+
+        <div className="docs-storage-track">
+          <div
+            className="docs-storage-fill"
+            style={{
+              width: `${Math.max(storageStats.usedBytes > 0 ? 2 : 0, storageStats.percentUsed)}%`,
+              backgroundColor: storageStats.barColor,
+            }}
+          />
+        </div>
       </div>
 
       <form className="docs-upload-card" onSubmit={handleSubmit}>
