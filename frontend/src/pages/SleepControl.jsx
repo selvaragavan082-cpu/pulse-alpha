@@ -368,6 +368,19 @@ export default function SleepControl({ onBack }) {
           flex-shrink: 0;
         }
 
+        .sleep-empty-msg {
+          text-align: center;
+          opacity: 0.75;
+          padding: 20px 10px;
+          margin: 0;
+        }
+
+        .sleep-note-text {
+          margin: 6px 0 0 0;
+          font-size: 13px;
+          opacity: 0.82;
+        }
+
         @media (max-width: 720px) {
           .sleep-settings-grid,
           .sleep-log-grid {
@@ -568,9 +581,7 @@ export default function SleepControl({ onBack }) {
 
       <div className="sleep-logs-list">
         {combinedLogs.length === 0 ? (
-          <p style={{ textAlign: 'center', opacity: 0.75, padding: '20px 10px' }}>
-            No sleep logs yet. Log your sleep above!
-          </p>
+          <p className="sleep-empty-msg">No sleep logs yet. Log your sleep above!</p>
         ) : (
           combinedLogs.map((item) => (
             <div key={item.id} className="sleep-log-row">
@@ -586,11 +597,7 @@ export default function SleepControl({ onBack }) {
                   </span>
                   {item.quality && <span className="sleep-chip">{item.quality}</span>}
                 </div>
-                {item.notes && (
-                  <p style={{ margin: '6px 0 0 0', fontSize: 13, opacity: 0.82 }}>
-                    {item.notes}
-                  </p>
-                )}
+                {item.notes && <p className="sleep-note-text">{item.notes}</p>}
               </div>
 
               <button
