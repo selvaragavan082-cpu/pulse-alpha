@@ -6,6 +6,7 @@ const todoSchema = new mongoose.Schema(
     title: { type: String, required: true, trim: true },
     dueDate: { type: String, required: true }, // YYYY-MM-DD
     completed: { type: Boolean, default: false },
+    linkedGoalId: { type: String, default: null }, // Career Goal-உடன் இணைக்க
   },
   { timestamps: true }
 );

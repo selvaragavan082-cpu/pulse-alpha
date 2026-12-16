@@ -44,6 +44,7 @@ router.patch('/:id/progress', protect, async (req, res) => {
     res.status(500).json({ message: err.message });
   }
 });
+
 router.delete('/:id', protect, async (req, res) => {
   try {
     await Career.findOneAndDelete({ _id: req.params.id, user: req.user._id });

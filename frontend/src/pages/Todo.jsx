@@ -9,6 +9,7 @@ import {
   Trash2,
   CalendarClock,
   ListTodo,
+  Target,
 } from 'lucide-react';
 import { useLifeData } from '../context/LifeDataContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -37,6 +38,7 @@ const TODO_TEXT = {
     emptyDone: 'No completed tasks yet.',
     emptyOverdue: 'No overdue tasks. Everything is on track!',
     deleteTitle: 'Delete task',
+    noGoalOption: 'No Career Goal (General)',
   },
   ta: {
     back: 'பின்செல்',
@@ -60,6 +62,7 @@ const TODO_TEXT = {
     emptyDone: 'முடிச்ச டாஸ்க் இன்னும் எதுவும் இல்ல.',
     emptyOverdue: 'டேட் தள்ளிப் போன டாஸ்க் எதுவும் இல்ல!',
     deleteTitle: 'நீக்கு',
+    noGoalOption: 'Career Goal இல்லை (General)',
   },
   hi: {
     back: 'वापस',
@@ -83,10 +86,11 @@ const TODO_TEXT = {
     emptyDone: 'अभी तक कोई टास्क पूरा नहीं हुआ।',
     emptyOverdue: 'कोई बकाया टास्क नहीं है।',
     deleteTitle: 'हटाएं',
+    noGoalOption: 'कोई Career Goal नहीं',
   },
 };
 
-export default function Todo({ onBack }) {
+export default function Todo({ onBack, goals = [] }) {
   const { todos, addTodo, toggleTodo, deleteTodo } = useLifeData();
   const { language, preferredLang } = useLanguage();
   const inputRef = useRef(null);
@@ -100,6 +104,7 @@ export default function Todo({ onBack }) {
 
   const [title, setTitle] = useState('');
   const [dueDate, setDueDate] = useState(todayKey);
+  const [selectedGoalId, setSelectedGoalId] = useState('');
   const [activeTab, setActiveTab] = useState('ALL');
   const [isAdding, setIsAdding] = useState(false);
   const [inputError, setInputError] = useState(false);
@@ -155,9 +160,11 @@ export default function Todo({ onBack }) {
       await addTodo({
         title: cleanTitle,
         dueDate: dueDate || todayKey,
+        linkedGoalId: selectedGoalId || null,
       });
       setTitle('');
       setDueDate(todayKey);
+      setSelectedGoalId('');
       setActiveTab('ALL');
     } catch (err) {
       console.error('Failed to add task:', err);
@@ -173,6 +180,7 @@ export default function Todo({ onBack }) {
       await addTodo({
         title: item.title,
         dueDate: todayKey,
+        linkedGoalId: item.linkedGoalId || null,
       });
       await deleteTodo(item.id);
     } finally {
@@ -196,7 +204,6 @@ export default function Todo({ onBack }) {
           padding-bottom: 32px;
           box-sizing: border-box;
         }
-
         .todo-top-bar {
           display: flex;
           align-items: center;
@@ -205,26 +212,21 @@ export default function Todo({ onBack }) {
           margin-bottom: 16px;
           flex-wrap: wrap;
         }
-
         .todo-title-wrap {
           display: flex;
           align-items: center;
           gap: 12px;
         }
-
         .todo-page-heading {
           margin: 0;
           font-size: 22px;
           font-weight: 800;
         }
-
         .todo-page-sub {
           margin: 2px 0 0 0;
           font-size: 13px;
           opacity: 0.75;
         }
-
-        /* Quick Add Form */
         .todo-add-panel {
           padding: 14px;
           border-radius: 16px;
@@ -232,14 +234,12 @@ export default function Todo({ onBack }) {
           background: var(--bg-card, rgba(255, 255, 255, 0.04));
           margin-bottom: 16px;
         }
-
         .todo-add-row {
           display: flex;
           align-items: center;
           gap: 10px;
           flex-wrap: wrap;
         }
-
         .todo-text-input {
           flex: 1 1 240px;
           min-width: 0;
@@ -252,30 +252,25 @@ export default function Todo({ onBack }) {
           outline: none;
           transition: border-color 0.15s ease, box-shadow 0.15s ease;
         }
-
         .todo-text-input:focus {
           border-color: var(--accent-primary, #2563eb);
         }
-
         .todo-text-input.input-warn {
           border-color: #ef4444;
           box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.18);
         }
-
         .todo-warn-text {
           margin: 8px 2px 0 2px;
           font-size: 12.5px;
           font-weight: 600;
           color: #f87171;
         }
-
         .todo-date-controls {
           display: flex;
           align-items: center;
           gap: 6px;
           flex-wrap: wrap;
         }
-
         .todo-quick-day-btn {
           padding: 8px 11px;
           border-radius: 10px;
@@ -286,13 +281,11 @@ export default function Todo({ onBack }) {
           font-weight: 600;
           cursor: pointer;
         }
-
         .todo-quick-day-btn.active {
           background: var(--accent-primary, #2563eb);
           border-color: var(--accent-primary, #2563eb);
           color: #ffffff;
         }
-
         .todo-date-input {
           padding: 8px 10px;
           border-radius: 10px;
@@ -302,7 +295,6 @@ export default function Todo({ onBack }) {
           font-size: 13px;
           outline: none;
         }
-
         .todo-submit-btn {
           position: relative;
           z-index: 2;
@@ -321,17 +313,13 @@ export default function Todo({ onBack }) {
           white-space: nowrap;
           box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
         }
-
         .todo-submit-btn:active {
           transform: scale(0.98);
         }
-
         .todo-submit-btn:disabled {
           opacity: 0.65;
           cursor: wait;
         }
-
-        /* 3 Filter Buttons Row (All Tasks | Done | Overdue) */
         .todo-filter-buttons {
           display: grid;
           grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -339,7 +327,6 @@ export default function Todo({ onBack }) {
           margin-bottom: 14px;
           width: 100%;
         }
-
         .todo-filter-btn {
           display: inline-flex;
           align-items: center;
@@ -356,47 +343,39 @@ export default function Todo({ onBack }) {
           transition: all 0.15s ease;
           white-space: nowrap;
         }
-
         .todo-filter-btn:hover {
           border-color: var(--accent-primary, #3b82f6);
         }
-
         .todo-filter-btn.active-all {
           background: #2563eb;
           border-color: #2563eb;
           color: #ffffff;
           box-shadow: 0 4px 12px rgba(37, 99, 235, 0.3);
         }
-
         .todo-filter-btn.active-done {
           background: #16a34a;
           border-color: #16a34a;
           color: #ffffff;
           box-shadow: 0 4px 12px rgba(22, 163, 74, 0.3);
         }
-
         .todo-filter-btn.active-overdue {
           background: #dc2626;
           border-color: #dc2626;
           color: #ffffff;
           box-shadow: 0 4px 12px rgba(220, 38, 38, 0.3);
         }
-
         .todo-count-pill {
           font-size: 11.5px;
           padding: 1px 7px;
           border-radius: 999px;
           background: rgba(148, 163, 184, 0.22);
         }
-
         .todo-filter-btn.active-all .todo-count-pill,
         .todo-filter-btn.active-done .todo-count-pill,
         .todo-filter-btn.active-overdue .todo-count-pill {
           background: rgba(255, 255, 255, 0.24);
           color: #ffffff;
         }
-
-        /* Single Task List Container Below Buttons */
         .todo-list-container {
           border-radius: 16px;
           padding: 14px;
@@ -406,7 +385,6 @@ export default function Todo({ onBack }) {
           flex-direction: column;
           gap: 10px;
         }
-
         .todo-empty-msg {
           text-align: center;
           font-size: 13.5px;
@@ -414,8 +392,6 @@ export default function Todo({ onBack }) {
           padding: 28px 12px;
           margin: 0;
         }
-
-        /* Task Row Item */
         .todo-row-card {
           display: flex;
           align-items: center;
@@ -425,21 +401,17 @@ export default function Todo({ onBack }) {
           border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.25));
           background: var(--bg-secondary, rgba(148, 163, 184, 0.08));
         }
-
         .todo-row-card.today-highlight {
           border-color: rgba(59, 130, 246, 0.5);
           background: rgba(59, 130, 246, 0.08);
         }
-
         .todo-row-card.overdue-card {
           border-color: rgba(239, 68, 68, 0.45);
           background: rgba(239, 68, 68, 0.08);
         }
-
         .todo-row-card.done-card {
           opacity: 0.82;
         }
-
         .todo-check-btn {
           border: none;
           background: transparent;
@@ -449,24 +421,20 @@ export default function Todo({ onBack }) {
           display: inline-flex;
           align-items: center;
         }
-
         .todo-card-content {
           flex: 1;
           min-width: 0;
         }
-
         .todo-card-title {
           font-size: 14.5px;
           font-weight: 600;
           line-height: 1.35;
           word-break: break-word;
         }
-
         .todo-card-title.strikethrough {
           text-decoration: line-through;
           opacity: 0.72;
         }
-
         .todo-card-meta {
           display: flex;
           align-items: center;
@@ -474,7 +442,6 @@ export default function Todo({ onBack }) {
           gap: 6px;
           margin-top: 5px;
         }
-
         .todo-date-pill {
           display: inline-flex;
           align-items: center;
@@ -486,25 +453,26 @@ export default function Todo({ onBack }) {
           background: rgba(148, 163, 184, 0.16);
           opacity: 0.88;
         }
-
         .todo-date-pill.pill-today {
           background: rgba(59, 130, 246, 0.2);
           color: #60a5fa;
           opacity: 1;
         }
-
         .todo-date-pill.pill-overdue {
           background: rgba(239, 68, 68, 0.2);
           color: #f87171;
           opacity: 1;
         }
-
         .todo-date-pill.pill-done {
           background: rgba(34, 197, 94, 0.2);
           color: #4ade80;
           opacity: 1;
         }
-
+        .todo-date-pill.pill-goal {
+          background: rgba(14, 165, 233, 0.2);
+          color: #38bdf8;
+          opacity: 1;
+        }
         .todo-reschedule-btn {
           display: inline-flex;
           align-items: center;
@@ -518,7 +486,6 @@ export default function Todo({ onBack }) {
           font-weight: 700;
           cursor: pointer;
         }
-
         .todo-del-btn {
           width: 32px;
           height: 32px;
@@ -533,35 +500,28 @@ export default function Todo({ onBack }) {
           align-items: center;
           justify-content: center;
         }
-
         .todo-del-btn:hover {
           background: rgba(239, 68, 68, 0.22);
         }
-
         @media (max-width: 640px) {
           .todo-submit-btn {
             width: 100%;
           }
-
           .todo-filter-buttons {
             gap: 6px;
           }
-
           .todo-filter-btn {
             padding: 9px 6px;
             font-size: 12px;
             gap: 4px;
           }
-
           .todo-filter-btn svg {
             width: 13px;
             height: 13px;
           }
-
           .todo-list-container {
             padding: 10px;
           }
-
           .todo-row-card {
             padding: 10px 11px;
           }
@@ -626,6 +586,20 @@ export default function Todo({ onBack }) {
               value={dueDate}
               onChange={(e) => setDueDate(e.target.value)}
             />
+
+            {/* Career Goal Link Dropdown */}
+            <select
+              value={selectedGoalId}
+              onChange={(e) => setSelectedGoalId(e.target.value)}
+              className="todo-date-input"
+            >
+              <option value="">{copy.noGoalOption}</option>
+              {goals.map((g) => (
+                <option key={g.id} value={g.id}>
+                  🎯 {g.title}
+                </option>
+              ))}
+            </select>
           </div>
 
           <button
@@ -642,7 +616,7 @@ export default function Todo({ onBack }) {
         {inputError && <p className="todo-warn-text">{copy.emptyInputWarn}</p>}
       </div>
 
-      {/* 3 Filter Buttons: All Tasks | Done | Overdue */}
+      {/* 3 Filter Buttons */}
       <div className="todo-filter-buttons" role="tablist">
         <button
           type="button"
@@ -681,7 +655,7 @@ export default function Todo({ onBack }) {
         </button>
       </div>
 
-      {/* Filtered Tasks List Shown Directly Below on the Same Page */}
+      {/* Filtered Tasks List */}
       <div className="todo-list-container">
         {displayedTasks.length === 0 ? (
           <p className="todo-empty-msg">{getEmptyMessage()}</p>
@@ -690,6 +664,7 @@ export default function Todo({ onBack }) {
             const isDone = Boolean(item.completed);
             const isToday = item.dueDate === todayKey;
             const isOverdue = !isDone && Boolean(item.dueDate) && item.dueDate < todayKey;
+            const linkedGoal = goals.find((g) => g.id === item.linkedGoalId);
 
             return (
               <div
@@ -740,6 +715,13 @@ export default function Todo({ onBack }) {
                           : item.dueDate}
                       </span>
                     </span>
+
+                    {linkedGoal && (
+                      <span className="todo-date-pill pill-goal">
+                        <Target size={11} />
+                        <span>{linkedGoal.title}</span>
+                      </span>
+                    )}
 
                     {isOverdue && (
                       <span className="todo-date-pill pill-overdue">{copy.overdueBadge}</span>

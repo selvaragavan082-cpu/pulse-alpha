@@ -193,6 +193,17 @@ export const LifeDataProvider = ({ children }) => {
     setCareerGoals((prev) => [{ id: Date.now().toString(), progress: 0, ...goal }, ...prev]);
   };
 
+  const updateCareerGoal = async (id, updates) => {
+    setCareerGoals((prev) => prev.map((g) => (g.id === id ? { ...g, ...updates } : g)));
+    if (user?.token) {
+      try {
+        await apiRequest(`/career/${id}`, 'PATCH', updates);
+      } catch (err) {
+        console.error('Career update API error:', err.message);
+      }
+    }
+  };
+
   const updateCareerProgress = async (id, progress) => {
     setCareerGoals((prev) => prev.map((g) => (g.id === id ? { ...g, progress } : g)));
     if (user?.token) {
@@ -360,6 +371,7 @@ export const LifeDataProvider = ({ children }) => {
         addHealthLog,
         deleteHealthLog,
         addCareerGoal,
+        updateCareerGoal,
         updateCareerProgress,
         deleteCareerGoal,
         addTodo,
@@ -376,16 +388,3 @@ export const LifeDataProvider = ({ children }) => {
 };
 
 export const useLifeData = () => useContext(LifeDataContext);
-const addDocument = async (docData) => {
-  const payload = {
-    title: docData.title,
-    expiryDate: docData.expiryDate || '',
-    notes: docData.notes || '',
-    photoUrl: docData.fileUrl || docData.photoUrl || '',
-    fileUrl: docData.fileUrl || docData.photoUrl || '',
-    fileName: docData.fileName || '',
-    mimeType: docData.mimeType || '',
-    fileSize: docData.fileSize || 0,
-  };
-  // ... உங்கள் existing API post / state update code ...
-};
