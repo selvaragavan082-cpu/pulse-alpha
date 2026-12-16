@@ -14,6 +14,7 @@ import {
   Globe,
   MoreVertical,
   X,
+  Sparkles,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -27,6 +28,7 @@ export default function Navbar({ activePage, onNavigate }) {
   const { theme, toggleTheme } = useTheme();
 
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [aiPanelOpen, setAiPanelOpen] = useState(false);
   const menuWrapRef = useRef(null);
 
   useEffect(() => {
@@ -92,6 +94,18 @@ export default function Navbar({ activePage, onNavigate }) {
           align-items: center;
           gap: 8px;
           flex-wrap: wrap;
+        }
+
+        .pulse-ask-ai-pill {
+          border-color: rgba(59, 130, 246, 0.55) !important;
+          background: rgba(59, 130, 246, 0.14) !important;
+          color: #2563eb !important;
+          font-weight: 700;
+        }
+
+        .pulse-ask-ai-pill.active {
+          background: #2563eb !important;
+          color: #ffffff !important;
         }
 
         .pulse-nav-desktop {
@@ -190,7 +204,7 @@ export default function Navbar({ activePage, onNavigate }) {
         }
       `}</style>
 
-      {/* 1. TOP BRAND HEADER + LIGHT / LANGUAGE / LOGOUT */}
+      {/* 1. TOP BRAND HEADER + DARK/LIGHT | LANGUAGE | ✨ ASK AI | LOGOUT */}
       <header className="home-topbar pulse-top-brand-bar">
         <div className="pulse-brand-left">
           <Activity size={28} color="var(--accent-primary)" />
@@ -223,6 +237,17 @@ export default function Navbar({ activePage, onNavigate }) {
             <span>{t('changeLang')}</span>
           </button>
 
+          {/* Compact ✨ Ask AI button placed right between Language and Logout */}
+          <button
+            type="button"
+            className={`btn-secondary pulse-ask-ai-pill ${aiPanelOpen ? 'active' : ''}`}
+            onClick={() => setAiPanelOpen((v) => !v)}
+            title="Ask PulseAlpha AI"
+          >
+            <Sparkles size={15} />
+            <span>Ask AI</span>
+          </button>
+
           {user ? (
             <button type="button" className="btn-secondary" onClick={logout}>
               <LogOut size={16} />
@@ -237,8 +262,8 @@ export default function Navbar({ activePage, onNavigate }) {
         </div>
       </header>
 
-      {/* 2. MASTER AI ASSISTANT (Shown on Home / Calendar Screen) */}
-      {activePage === 'home' && <HomeMasterAI />}
+      {/* 2. EXPANDABLE MASTER AI CHAT BOX (Opens only when ✨ Ask AI is tapped) */}
+      {aiPanelOpen && <HomeMasterAI onClose={() => setAiPanelOpen(false)} />}
 
       {/* 3. MODULE NAVIGATION BAR (Desktop Full Bar + Mobile Three-Dot Menu) */}
       <nav className="quick-nav pulse-nav-desktop" aria-label="Module Navigation">

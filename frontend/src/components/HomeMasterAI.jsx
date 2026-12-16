@@ -7,8 +7,7 @@ import {
   Bot,
   User,
   Trash2,
-  ChevronDown,
-  ChevronUp,
+  X,
 } from 'lucide-react';
 import { useLifeData } from '../context/LifeDataContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -33,79 +32,67 @@ function getTodayYMD() {
 
 const UI_COPY_BY_LANG = {
   en: {
-    subtitle: 'Connected to all modules • Ask anything or request a step-by-step tutorial',
+    subtitle: 'Connected to all modules • Ask anything or request a tutorial',
     welcome:
       'Hello! I am your PulseAlpha Master AI. Ask me anything about your Calendar, Documents, Expiry Dates, To-Do tasks, Career, Health, Sleep, or ask for an app tutorial. (You can also ask me to reply in Tanglish, Tenglish, Hinglish, or any language!)',
     placeholder: 'Ask about any date, document, task, or app tutorial...',
     thinking: 'Checking your app data and preparing your answer...',
     clear: 'Clear',
-    hide: 'Hide',
-    open: 'Open AI',
     askBtn: 'Ask AI',
     micBtn: 'Mic',
     listening: 'Listening...',
   },
   ta: {
-    subtitle: 'அனைத்து மாடியூல்களும் இணைக்கப்பட்டுள்ளன • எது வேணாலும் கேளுங்கள் அல்லது Tutorial கேளுங்கள்',
+    subtitle: 'அனைத்து மாடியூல்களும் இணைக்கப்பட்டுள்ளன • எது வேணாலும் கேளுங்கள்',
     welcome:
       'வணக்கம்! நான் உங்கள் PulseAlpha Master AI. Calendar தேதிகள், Documents, Expiry Dates, To-Do வேலைகள், Career, Health, Sleep அல்லது App Tutorial பற்றி எது வேண்டுமானாலும் கேளுங்கள்!',
     placeholder: 'எந்த தேதியில் என்ன இருக்கு, Document எங்க, அல்லது Tutorial கேளுங்கள்...',
     thinking: 'உங்கள் App டேட்டாவைச் சரிபார்த்து பதில் தயாரிக்கிறது...',
     clear: 'Clear',
-    hide: 'Hide',
-    open: 'Open AI',
     askBtn: 'Ask AI',
     micBtn: 'Mic',
     listening: 'கேட்கிறது...',
   },
   hi: {
-    subtitle: 'सभी मॉड्यूल जुड़े हुए हैं • कुछ भी पूछें या ऐप ट्यूटोरियल मांगें',
+    subtitle: 'सभी मॉड्यूल जुड़े हुए हैं • कुछ भी पूछें या ट्यूटोरियल मांगें',
     welcome:
       'नमस्ते! मैं आपका PulseAlpha Master AI हूँ। अपने Calendar, Documents, Expiry Dates, To-Do, Career, Health, Sleep या ऐप ट्यूटोरियल के बारे में कुछ भी पूछें!',
     placeholder: 'किसी भी तारीख, दस्तावेज़, कार्य या ट्यूटोरियल के बारे में पूछें...',
     thinking: 'आपके ऐप डेटा की जाँच की जा रही है...',
     clear: 'Clear',
-    hide: 'Hide',
-    open: 'Open AI',
     askBtn: 'Ask AI',
     micBtn: 'Mic',
     listening: 'सुन रहा है...',
   },
   te: {
-    subtitle: 'అన్ని మాడ్యూల్స్ కనెక్ట్ అయ్యాయి • ఏదైనా అడగండి లేదా యాప్ ట్యుటోరియల్ అడగండి',
+    subtitle: 'అన్ని మాడ్యూల్స్ కనెక్ట్ అయ్యాయి • ఏదైనా అడగండి',
     welcome:
       'నమస్కారం! నేను మీ PulseAlpha Master AI. మీ Calendar తేదీలు, Documents, Expiry Dates, To-Do పనులు, Career, Health, Sleep లేదా యాప్ ట్యుటోరియల్ గురించి ఏదైనా అడగండి!',
     placeholder: 'ఏదైనా తేదీ, డాక్యుమెంట్, పని లేదా ట్యుటోరియల్ గురించి అడగండి...',
     thinking: 'మీ యాప్ డేటాను పరిశీలించి సమాధానం సిద్ధం చేస్తోంది...',
     clear: 'Clear',
-    hide: 'Hide',
-    open: 'Open AI',
     askBtn: 'Ask AI',
     micBtn: 'Mic',
     listening: 'వింటోంది...',
   },
   ml: {
-    subtitle: 'എല്ലാ മൊഡ്യൂളുകളും ബന്ധിപ്പിച്ചിരിക്കുന്നു • എന്തും ചോദിക്കൂ അല്ലെങ്കിൽ ട്യൂട്ടോറിയൽ ചോദിക്കൂ',
+    subtitle: 'എല്ലാ മൊഡ്യൂളുകളും ബന്ധിപ്പിച്ചിരിക്കുന്നു • എന്തും ചോദിക്കൂ',
     welcome:
       'നമസ്കാരം! ഞാൻ നിങ്ങളുടെ PulseAlpha Master AI. നിങ്ങളുടെ Calendar തീയതികൾ, Documents, Expiry Dates, To-Do, Career, Health, Sleep അല്ലെങ്കിൽ ആപ്പ് ട്യൂട്ടോറിയൽ എന്നിവയെക്കുറിച്ച് എന്തും ചോദിക്കൂ!',
     placeholder: 'ഏതെങ്കിലും തീയതി, ഡോക്യുമെന്റ്, ടാസ്ക് അല്ലെങ്കിൽ ട്യൂട്ടോറിയൽ ചോദിക്കൂ...',
     thinking: 'നിങ്ങളുടെ ആപ്പ് ഡാറ്റ പരിശോധിക്കുന്നു...',
     clear: 'Clear',
-    hide: 'Hide',
-    open: 'Open AI',
     askBtn: 'Ask AI',
     micBtn: 'Mic',
     listening: 'കേൾക്കുന്നു...',
   },
   kn: {
-    subtitle: 'ಎಲ್ಲಾ ಮಾಡ್ಯೂಲ್‌ಗಳು ಸಂಪರ್ಕಗೊಂಡಿವೆ • ಏನನ್ನಾದರೂ ಕೇಳಿ ಅಥವಾ ಟ್ಯುಟೋರಿಯಲ್ ಕೇಳಿ',
+    subtitle: 'ಎಲ್ಲಾ ಮಾಡ್ಯೂಲ್‌ಗಳು ಸಂಪರ್ಕಗೊಂಡಿವೆ • ಏನನ್ನಾದರೂ ಕೇಳಿ',
     welcome:
       'ನಮಸ್ಕಾರ! ನಾನು ನಿಮ್ಮ PulseAlpha Master AI. ನಿಮ್ಮ Calendar ದಿನಾಂಕಗಳು, Documents, Expiry Dates, To-Do, Career, Health, Sleep ಅಥವಾ ಆಪ್ ಟ್ಯುಟೋರಿಯಲ್ ಬಗ್ಗೆ ಏನನ್ನಾದರೂ ಕೇಳಿ!',
     placeholder: 'ಯಾವುದೇ ದಿನಾಂಕ, ಡಾಕ್ಯುಮೆಂಟ್, ಕೆಲಸ ಅಥವಾ ಟ್ಯುಟೋರಿಯಲ್ ಬಗ್ಗೆ ಕೇಳಿ...',
     thinking: 'ನಿಮ್ಮ ಆಪ್ ಡೇಟಾವನ್ನು ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...',
     clear: 'Clear',
-    hide: 'Hide',
-    open: 'Open AI',
     askBtn: 'Ask AI',
     micBtn: 'Mic',
     listening: 'ಕೇಳುತ್ತಿದೆ...',
@@ -121,13 +108,12 @@ const DEFAULT_MIC_BY_LANG = {
   kn: 'kn-IN',
 };
 
-export default function HomeMasterAI() {
+export default function HomeMasterAI({ onClose }) {
   const lifeData = useLifeData() || {};
   const { language, preferredLang } = useLanguage() || {};
   const activeLang = String(language || preferredLang || 'en').toLowerCase();
   const uiCopy = UI_COPY_BY_LANG[activeLang] || UI_COPY_BY_LANG.en;
 
-  const [isOpen, setIsOpen] = useState(true);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [listening, setListening] = useState(false);
@@ -144,7 +130,6 @@ export default function HomeMasterAI() {
   const recognitionRef = useRef(null);
   const chatEndRef = useRef(null);
 
-  // Sync welcome message & default mic language whenever the user changes App Language
   useEffect(() => {
     const nextCopy = UI_COPY_BY_LANG[activeLang] || UI_COPY_BY_LANG.en;
     setMicLang(DEFAULT_MIC_BY_LANG[activeLang] || 'en-IN');
@@ -313,16 +298,14 @@ export default function HomeMasterAI() {
       <style>{`
         .home-master-ai-card {
           width: 100%;
-          max-width: 980px;
-          margin: 14px auto 18px auto;
           border-radius: 16px;
           border: 1.5px solid rgba(59, 130, 246, 0.45);
           background: var(--bg-card, rgba(255, 255, 255, 0.04));
-          padding: 14px 16px;
+          padding: 13px 15px;
           box-sizing: border-box;
           display: flex;
           flex-direction: column;
-          gap: 12px;
+          gap: 10px;
         }
 
         .home-ai-header {
@@ -330,19 +313,18 @@ export default function HomeMasterAI() {
           align-items: center;
           justify-content: space-between;
           gap: 10px;
-          flex-wrap: wrap;
         }
 
         .home-ai-title-box {
           display: flex;
           align-items: center;
-          gap: 10px;
+          gap: 9px;
         }
 
         .home-ai-icon-badge {
-          width: 36px;
-          height: 36px;
-          border-radius: 11px;
+          width: 32px;
+          height: 32px;
+          border-radius: 10px;
           background: rgba(59, 130, 246, 0.16);
           border: 1px solid rgba(59, 130, 246, 0.4);
           color: #3b82f6;
@@ -354,13 +336,13 @@ export default function HomeMasterAI() {
 
         .home-ai-title {
           margin: 0;
-          font-size: 15.5px;
+          font-size: 14.5px;
           font-weight: 800;
         }
 
         .home-ai-sub {
-          margin: 2px 0 0 0;
-          font-size: 12px;
+          margin: 1px 0 0 0;
+          font-size: 11.5px;
           opacity: 0.78;
         }
 
@@ -371,7 +353,7 @@ export default function HomeMasterAI() {
         }
 
         .home-ai-icon-btn {
-          padding: 6px 10px;
+          padding: 6px 9px;
           border-radius: 9px;
           border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.32));
           background: var(--bg-secondary, rgba(148, 163, 184, 0.1));
@@ -385,7 +367,7 @@ export default function HomeMasterAI() {
         }
 
         .home-ai-messages {
-          max-height: 240px;
+          max-height: 230px;
           overflow-y: auto;
           display: flex;
           flex-direction: column;
@@ -455,7 +437,7 @@ export default function HomeMasterAI() {
         }
 
         .home-ai-input {
-          flex: 1 1 220px;
+          flex: 1 1 200px;
           padding: 10px 12px;
           border-radius: 11px;
           border: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.35));
@@ -529,10 +511,10 @@ export default function HomeMasterAI() {
       <div className="home-ai-header">
         <div className="home-ai-title-box">
           <div className="home-ai-icon-badge">
-            <Sparkles size={18} />
+            <Sparkles size={16} />
           </div>
           <div>
-            <h3 className="home-ai-title">PulseAlpha Master AI Assistant</h3>
+            <h3 className="home-ai-title">PulseAlpha Master AI</h3>
             <p className="home-ai-sub">{uiCopy.subtitle}</p>
           </div>
         </div>
@@ -550,89 +532,88 @@ export default function HomeMasterAI() {
             </button>
           )}
 
-          <button
-            type="button"
-            className="home-ai-icon-btn"
-            onClick={() => setIsOpen((v) => !v)}
-          >
-            {isOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-            <span>{isOpen ? uiCopy.hide : uiCopy.open}</span>
-          </button>
+          {onClose && (
+            <button
+              type="button"
+              className="home-ai-icon-btn"
+              onClick={onClose}
+              title="Close AI"
+              aria-label="Close AI"
+            >
+              <X size={15} />
+            </button>
+          )}
         </div>
       </div>
 
-      {isOpen && (
-        <>
-          <div className="home-ai-messages">
-            {messages.map((m) => (
-              <div key={m.id} className={`home-ai-msg-row ${m.role}`}>
-                <div className={`home-ai-avatar ${m.role}`}>
-                  {m.role === 'ai' ? <Bot size={15} /> : <User size={15} />}
-                </div>
-                <div className={`home-ai-bubble ${m.role}`}>{m.text}</div>
-              </div>
-            ))}
-
-            {loading && (
-              <div className="home-ai-msg-row ai">
-                <div className="home-ai-avatar ai">
-                  <Bot size={15} />
-                </div>
-                <div className="home-ai-bubble ai">{uiCopy.thinking}</div>
-              </div>
-            )}
-            <div ref={chatEndRef} />
+      <div className="home-ai-messages">
+        {messages.map((m) => (
+          <div key={m.id} className={`home-ai-msg-row ${m.role}`}>
+            <div className={`home-ai-avatar ${m.role}`}>
+              {m.role === 'ai' ? <Bot size={15} /> : <User size={15} />}
+            </div>
+            <div className={`home-ai-bubble ${m.role}`}>{m.text}</div>
           </div>
+        ))}
 
-          <form
-            className="home-ai-form"
-            onSubmit={(e) => {
-              e.preventDefault();
-              sendQuestion();
-            }}
-          >
-            <input
-              type="text"
-              className="home-ai-input"
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              placeholder={uiCopy.placeholder}
-            />
+        {loading && (
+          <div className="home-ai-msg-row ai">
+            <div className="home-ai-avatar ai">
+              <Bot size={15} />
+            </div>
+            <div className="home-ai-bubble ai">{uiCopy.thinking}</div>
+          </div>
+        )}
+        <div ref={chatEndRef} />
+      </div>
 
-            <select
-              className="home-ai-lang-select"
-              value={micLang}
-              onChange={(e) => setMicLang(e.target.value)}
-              title="Voice Mic Language"
-            >
-              <option value="en-IN">English / Mixed</option>
-              <option value="ta-IN">தமிழ்</option>
-              <option value="te-IN">తెలుగు</option>
-              <option value="hi-IN">हिन्दी</option>
-              <option value="ml-IN">മലയാളം</option>
-              <option value="kn-IN">ಕನ್ನಡ</option>
-            </select>
+      <form
+        className="home-ai-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          sendQuestion();
+        }}
+      >
+        <input
+          type="text"
+          className="home-ai-input"
+          value={input}
+          onChange={(e) => setInput(e.target.value)}
+          placeholder={uiCopy.placeholder}
+        />
 
-            <button
-              type="button"
-              className={`home-ai-mic-btn ${listening ? 'listening' : ''}`}
-              onClick={toggleVoiceMic}
-            >
-              {listening ? <MicOff size={15} /> : <Mic size={15} />}
-              <span>{listening ? uiCopy.listening : uiCopy.micBtn}</span>
-            </button>
+        <select
+          className="home-ai-lang-select"
+          value={micLang}
+          onChange={(e) => setMicLang(e.target.value)}
+          title="Voice Mic Language"
+        >
+          <option value="en-IN">English / Mixed</option>
+          <option value="ta-IN">தமிழ்</option>
+          <option value="te-IN">తెలుగు</option>
+          <option value="hi-IN">हिन्दी</option>
+          <option value="ml-IN">മലയാളം</option>
+          <option value="kn-IN">ಕನ್ನಡ</option>
+        </select>
 
-            <button
-              type="submit"
-              className="home-ai-send-btn"
-              disabled={!input.trim() || loading}
-            >
-              <Send size={14} />
-              <span>{uiCopy.askBtn}</span>
-            </button>
-          </form>
-        </>
-      )}
+        <button
+          type="button"
+          className={`home-ai-mic-btn ${listening ? 'listening' : ''}`}
+          onClick={toggleVoiceMic}
+        >
+          {listening ? <MicOff size={15} /> : <Mic size={15} />}
+          <span>{listening ? uiCopy.listening : uiCopy.micBtn}</span>
+        </button>
+
+        <button
+          type="submit"
+          className="home-ai-send-btn"
+          disabled={!input.trim() || loading}
+        >
+          <Send size={14} />
+          <span>{uiCopy.askBtn}</span>
+        </button>
+      </form>
     </div>
   );
 }
