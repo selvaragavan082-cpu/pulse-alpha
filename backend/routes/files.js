@@ -28,10 +28,13 @@ function hashSecret(raw) {
     .digest('hex');
 }
 
+// Resolve strictly per-email / per-user account (never share a global fallback)
 function resolveOwnerKey(req) {
-  if (req.user && (req.user._id || req.user.id || req.user.email)) {
-    return String(req.user._id || req.user.id || req.user.email);
+  if (req.user) {
+    const uKey = req.user.email || req.user._id || req.user.id;
+    if (uKey) return String(uKey).trim().toLowerCase();
   }
+
   const authHeader = req.headers.authorization || '';
   if (authHeader.startsWith('Bearer ')) {
     const token = authHeader.slice(7).trim();
@@ -41,14 +44,25 @@ function resolveOwnerKey(req) {
         const payload = JSON.parse(
           Buffer.from(parts[1], 'base64').toString('utf8')
         );
-        const id = payload.id || payload._id || payload.userId || payload.email;
-        if (id) return String(id);
+        const tokenKey =
+          payload.email || payload.id || payload._id || payload.sub || payload.userId;
+        if (tokenKey) return String(tokenKey).trim().toLowerCase();
       } catch {
         // Ignore malformed token payload
       }
     }
   }
-  return 'default_pulse_user';
+
+  const explicitKey =
+    req.headers['x-user-key'] ||
+    (req.body && req.body.ownerKey) ||
+    (req.query && req.query.ownerKey);
+
+  if (explicitKey && String(explicitKey).trim()) {
+    return String(explicitKey).trim().toLowerCase();
+  }
+
+  return null;
 }
 
 // =========================================================
@@ -150,14 +164,18 @@ Return ONLY valid JSON:
 });
 
 // =========================================================
-// B. DOCUMENT VAULT LOCK ROUTES (PIN / PATTERN + QUESTIONS)
+// B. PER-EMAIL DOCUMENT VAULT LOCK ROUTES (PIN / PATTERN)
 // =========================================================
 
+// 1. Get Lock Status for THIS specific email ID
 router.get('/lock', async (req, res) => {
   try {
     const ownerKey = resolveOwnerKey(req);
-    const lockDoc = await DocumentLock.findOne({ ownerKey }).lean();
+    if (!ownerKey) {
+      return res.json({ hasLock: false });
+    }
 
+    const lockDoc = await DocumentLock.findOne({ ownerKey }).lean();
     if (!lockDoc) {
       return res.json({ hasLock: false });
     }
@@ -173,9 +191,14 @@ router.get('/lock', async (req, res) => {
   }
 });
 
+// 2. Set or Reset PIN / Pattern + Security Questions for THIS email ID
 router.post('/lock/setup', async (req, res) => {
   try {
     const ownerKey = resolveOwnerKey(req);
+    if (!ownerKey) {
+      return res.status(400).json({ message: 'User account not detected. Please login again.' });
+    }
+
     const { lockType, secret, securityQuestions } = req.body || {};
 
     if (lockType !== 'PIN' && lockType !== 'PATTERN') {
@@ -227,14 +250,19 @@ router.post('/lock/setup', async (req, res) => {
   }
 });
 
+// 3. Verify PIN / Pattern for THIS email ID
 router.post('/lock/verify', async (req, res) => {
   try {
     const ownerKey = resolveOwnerKey(req);
-    const { secret } = req.body || {};
+    if (!ownerKey) {
+      return res.json({ verified: false, hasLock: false, message: 'User account not identified' });
+    }
 
+    const { secret } = req.body || {};
     const lockDoc = await DocumentLock.findOne({ ownerKey }).lean();
+
     if (!lockDoc) {
-      return res.json({ verified: true, hasLock: false });
+      return res.json({ verified: false, hasLock: false });
     }
 
     const isMatch = hashSecret(secret) === lockDoc.secretHash;
@@ -255,11 +283,15 @@ router.post('/lock/verify', async (req, res) => {
   }
 });
 
+// 4. Forgot Password -> Verify Security Questions & Reset ONLY THIS email ID's Lock
 router.post('/lock/forgot-reset', async (req, res) => {
   try {
     const ownerKey = resolveOwnerKey(req);
-    const { answers } = req.body || {};
+    if (!ownerKey) {
+      return res.status(400).json({ message: 'User account not identified' });
+    }
 
+    const { answers } = req.body || {};
     const lockDoc = await DocumentLock.findOne({ ownerKey });
     if (!lockDoc) {
       return res.json({ reset: true });

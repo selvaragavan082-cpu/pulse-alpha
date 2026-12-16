@@ -11,7 +11,62 @@ import {
   CheckCircle2,
 } from 'lucide-react';
 
-export const LOCAL_VAULT_LOCK_KEY = 'pulse_doc_vault_lock_v1';
+export function resolveCurrentUserKey(lifeData = {}) {
+  const ctxUser = lifeData.user || lifeData.currentUser || lifeData.profile;
+  if (ctxUser) {
+    const direct = ctxUser.email || ctxUser._id || ctxUser.id;
+    if (direct) return String(direct).trim().toLowerCase();
+  }
+  if (lifeData.userEmail) {
+    return String(lifeData.userEmail).trim().toLowerCase();
+  }
+
+  const userJsonKeys = ['user', 'pulse_user', 'currentUser', 'authUser', 'userInfo'];
+  for (const k of userJsonKeys) {
+    try {
+      const raw = localStorage.getItem(k);
+      if (raw && raw.startsWith('{')) {
+        const parsed = JSON.parse(raw);
+        const id = parsed.email || parsed._id || parsed.id;
+        if (id) return String(id).trim().toLowerCase();
+      }
+    } catch {
+      // Ignore invalid JSON
+    }
+  }
+
+  const directEmail =
+    localStorage.getItem('userEmail') ||
+    localStorage.getItem('email') ||
+    localStorage.getItem('pulse_email');
+  if (directEmail && directEmail.trim()) {
+    return directEmail.trim().toLowerCase();
+  }
+
+  const token =
+    localStorage.getItem('token') ||
+    localStorage.getItem('authToken') ||
+    localStorage.getItem('pulse_token');
+  if (token && token.split('.').length === 3) {
+    try {
+      const base64Url = token.split('.')[1];
+      const base64 = base64Url.replace(/-/g, '+').replace(/_/g, '/');
+      const payload = JSON.parse(window.atob(base64));
+      const tokenId =
+        payload.email || payload.id || payload._id || payload.sub || payload.userId;
+      if (tokenId) return String(tokenId).trim().toLowerCase();
+    } catch {
+      // Ignore decode error
+    }
+  }
+
+  return 'anonymous_session';
+}
+
+export function getVaultStorageKey(userKey) {
+  const safeKey = String(userKey || 'anonymous_session').trim().toLowerCase();
+  return `pulse_doc_vault_lock_v2_${safeKey}`;
+}
 
 const DEFAULT_QUESTIONS = [
   'What is your favorite movie? (உங்களுக்குப் பிடித்த படம் எது?)',
@@ -49,7 +104,11 @@ function normalizeLocalHash(str) {
   return String(str || '').trim().toLowerCase();
 }
 
-function PatternPad({ onComplete, disabled = false, hintText = 'Draw Pattern (Connect at least 4 dots)' }) {
+function PatternPad({
+  onComplete,
+  disabled = false,
+  hintText = 'Draw Pattern (Connect at least 4 dots)',
+}) {
   const svgRef = useRef(null);
   const [path, setPath] = useState([]);
   const [isDrawing, setIsDrawing] = useState(false);
@@ -137,7 +196,6 @@ function PatternPad({ onComplete, disabled = false, hintText = 'Draw Pattern (Co
         onPointerUp={finishStroke}
         onPointerLeave={finishStroke}
       >
-        {/* Lines between selected dots */}
         {path.map((dotId, idx) => {
           if (idx === 0) return null;
           const prevDot = DOT_POSITIONS[path[idx - 1]];
@@ -156,7 +214,6 @@ function PatternPad({ onComplete, disabled = false, hintText = 'Draw Pattern (Co
           );
         })}
 
-        {/* Active line following finger/mouse */}
         {isDrawing && path.length > 0 && cursorPos && (
           <line
             x1={DOT_POSITIONS[path[path.length - 1]].x}
@@ -169,7 +226,6 @@ function PatternPad({ onComplete, disabled = false, hintText = 'Draw Pattern (Co
           />
         )}
 
-        {/* 9 Pattern Dots */}
         {DOT_POSITIONS.map((dot) => {
           const isSelected = path.includes(dot.id);
           return (
@@ -205,9 +261,10 @@ function PatternPad({ onComplete, disabled = false, hintText = 'Draw Pattern (Co
 
 export default function DocumentVaultLockModal({
   isOpen,
-  actionType, // 'VIEW' | 'DOWNLOAD' | 'DELETE'
+  actionType,
+  userKey,
   backendOrigin,
-  lockConfig, // { hasLock, lockType, questions, localSecret, localAnswers }
+  lockConfig,
   onLockUpdated,
   onUnlocked,
   onClose,
@@ -215,20 +272,19 @@ export default function DocumentVaultLockModal({
   const [step, setStep] = useState('SETUP_CHOICE');
   const [selectedType, setSelectedType] = useState('PIN');
 
-  // PIN setup & unlock states
   const [pinInput, setPinInput] = useState('');
   const [confirmPinInput, setConfirmPinInput] = useState('');
 
-  // Pattern setup states
   const [firstPattern, setFirstPattern] = useState('');
   const [confirmedPattern, setConfirmedPattern] = useState('');
 
-  // Security Questions states
   const [answers, setAnswers] = useState(['', '', '']);
   const [forgotAnswers, setForgotAnswers] = useState(['', '', '']);
 
   const [errorMsg, setErrorMsg] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const storageKey = getVaultStorageKey(userKey);
 
   useEffect(() => {
     if (!isOpen) return;
@@ -240,7 +296,7 @@ export default function DocumentVaultLockModal({
     setAnswers(['', '', '']);
     setForgotAnswers(['', '', '']);
 
-    if (lockConfig?.hasLock) {
+    if (lockConfig && lockConfig.hasLock) {
       setStep('UNLOCK');
       setSelectedType(lockConfig.lockType || 'PIN');
     } else {
@@ -258,6 +314,7 @@ export default function DocumentVaultLockModal({
     return {
       'Content-Type': 'application/json',
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...(userKey ? { 'x-user-key': userKey } : {}),
     };
   };
 
@@ -268,7 +325,6 @@ export default function DocumentVaultLockModal({
       ? 'Delete File'
       : 'View File';
 
-  // Step: Save PIN or Pattern + Security Questions to Cloud & LocalStorage
   const handleCompleteSetup = async (e) => {
     e.preventDefault();
     if (submitting) return;
@@ -295,6 +351,7 @@ export default function DocumentVaultLockModal({
 
     const nextConfig = {
       hasLock: true,
+      ownerKey: userKey,
       lockType: selectedType,
       questions: DEFAULT_QUESTIONS,
       localSecret: normalizeLocalHash(secretToSave),
@@ -306,6 +363,7 @@ export default function DocumentVaultLockModal({
         method: 'POST',
         headers: getAuthHeaders(),
         body: JSON.stringify({
+          ownerKey: userKey,
           lockType: selectedType,
           secret: secretToSave,
           securityQuestions: payloadQuestions,
@@ -317,10 +375,10 @@ export default function DocumentVaultLockModal({
         nextConfig.questions = data.questions || DEFAULT_QUESTIONS;
       }
     } catch {
-      // Offline / network fallback still saves locally
+      // Save locally even if offline
     } finally {
       try {
-        localStorage.setItem(LOCAL_VAULT_LOCK_KEY, JSON.stringify(nextConfig));
+        localStorage.setItem(storageKey, JSON.stringify(nextConfig));
       } catch {
         // Ignore storage errors
       }
@@ -330,7 +388,6 @@ export default function DocumentVaultLockModal({
     }
   };
 
-  // Step: Verify PIN or Pattern on Unlock
   const verifySecret = async (candidateSecret) => {
     const clean = String(candidateSecret || '').trim();
     if (!clean || submitting) return;
@@ -342,7 +399,7 @@ export default function DocumentVaultLockModal({
       const res = await fetch(`${backendOrigin}/api/files/lock/verify`, {
         method: 'POST',
         headers: getAuthHeaders(),
-        body: JSON.stringify({ secret: clean }),
+        body: JSON.stringify({ ownerKey: userKey, secret: clean }),
       });
 
       if (res.ok) {
@@ -363,9 +420,9 @@ export default function DocumentVaultLockModal({
       // Fallback to local verification if network unavailable
     }
 
-    // Local fallback check
     if (
-      lockConfig?.localSecret &&
+      lockConfig &&
+      lockConfig.localSecret &&
       normalizeLocalHash(clean) === lockConfig.localSecret
     ) {
       setSubmitting(false);
@@ -375,21 +432,21 @@ export default function DocumentVaultLockModal({
 
     setSubmitting(false);
     setErrorMsg(
-      lockConfig?.lockType === 'PATTERN'
+      lockConfig && lockConfig.lockType === 'PATTERN'
         ? 'Wrong Pattern! Please try again.'
         : 'Wrong PIN! Please try again.'
     );
     setPinInput('');
   };
 
-  // Step: Forgot Password -> Check Security Questions & Reset to Setup from Scratch
   const handleForgotResetSubmit = async (e) => {
     e.preventDefault();
     if (submitting) return;
 
-    const questionsList = lockConfig?.questions?.length
-      ? lockConfig.questions
-      : DEFAULT_QUESTIONS;
+    const questionsList =
+      lockConfig && Array.isArray(lockConfig.questions) && lockConfig.questions.length > 0
+        ? lockConfig.questions
+        : DEFAULT_QUESTIONS;
 
     const trimmed = forgotAnswers.slice(0, questionsList.length).map((a) => a.trim());
     if (trimmed.some((a) => !a)) {
@@ -406,7 +463,7 @@ export default function DocumentVaultLockModal({
       const res = await fetch(`${backendOrigin}/api/files/lock/forgot-reset`, {
         method: 'POST',
         headers: getAuthHeaders(),
-        body: JSON.stringify({ answers: trimmed }),
+        body: JSON.stringify({ ownerKey: userKey, answers: trimmed }),
       });
 
       if (res.ok) {
@@ -422,7 +479,7 @@ export default function DocumentVaultLockModal({
       // Check local fallback answers if offline
     }
 
-    if (!verifiedReset && Array.isArray(lockConfig?.localAnswers)) {
+    if (!verifiedReset && lockConfig && Array.isArray(lockConfig.localAnswers)) {
       const localOk = lockConfig.localAnswers.every(
         (ansHash, idx) => normalizeLocalHash(trimmed[idx]) === ansHash
       );
@@ -436,9 +493,8 @@ export default function DocumentVaultLockModal({
       return;
     }
 
-    // Clear old lock and go straight to Set Password (PIN or Pattern) from scratch
     try {
-      localStorage.removeItem(LOCAL_VAULT_LOCK_KEY);
+      localStorage.removeItem(storageKey);
     } catch {
       // Ignore
     }
@@ -452,9 +508,38 @@ export default function DocumentVaultLockModal({
     setStep('SETUP_CHOICE');
   };
 
-  const activeQuestions = lockConfig?.questions?.length
-    ? lockConfig.questions
-    : DEFAULT_QUESTIONS;
+  const handlePatternSetupComplete = (dots) => {
+    if (dots.length < 4) {
+      setErrorMsg('Connect at least 4 dots!');
+      return;
+    }
+    const encoded = dots.join('-');
+    if (!firstPattern) {
+      setFirstPattern(encoded);
+      setErrorMsg('');
+    } else if (firstPattern !== encoded) {
+      setErrorMsg('Pattern did not match! Draw again.');
+      setFirstPattern('');
+      setConfirmedPattern('');
+    } else {
+      setConfirmedPattern(encoded);
+      setErrorMsg('');
+      setStep('SETUP_QUESTIONS');
+    }
+  };
+
+  const handlePatternUnlockComplete = (dots) => {
+    verifySecret(dots.join('-'));
+  };
+
+  const activeQuestions =
+    lockConfig && Array.isArray(lockConfig.questions) && lockConfig.questions.length > 0
+      ? lockConfig.questions
+      : DEFAULT_QUESTIONS;
+
+  const patternSetupHint = !firstPattern
+    ? 'Step 1: Draw your new Pattern (min 4 dots)'
+    : 'Step 2: Draw the same Pattern again to confirm';
 
   return (
     <div className="vault-modal-backdrop" onClick={onClose}>
@@ -508,6 +593,18 @@ export default function DocumentVaultLockModal({
           font-weight: 800;
         }
 
+        .vault-account-chip {
+          align-self: flex-start;
+          padding: 3px 10px;
+          border-radius: 999px;
+          background: rgba(59, 130, 246, 0.16);
+          border: 1px solid rgba(59, 130, 246, 0.35);
+          color: #93c5fd;
+          font-size: 11.5px;
+          font-weight: 700;
+          word-break: break-all;
+        }
+
         .vault-close-btn {
           width: 32px;
           height: 32px;
@@ -526,6 +623,12 @@ export default function DocumentVaultLockModal({
           font-size: 13px;
           color: #cbd5e1;
           line-height: 1.45;
+        }
+
+        .vault-questions-form {
+          display: flex;
+          flex-direction: column;
+          gap: 12px;
         }
 
         .vault-choice-grid {
@@ -647,7 +750,6 @@ export default function DocumentVaultLockModal({
           text-align: center;
         }
 
-        /* 3x3 Pattern Pad */
         .vault-pattern-wrap {
           display: flex;
           flex-direction: column;
@@ -689,10 +791,9 @@ export default function DocumentVaultLockModal({
       `}</style>
 
       <div className="vault-modal-card" onClick={(e) => e.stopPropagation()}>
-        {/* Header */}
         <div className="vault-modal-top">
           <div className="vault-modal-title-row">
-            <Lock size={18} color="#3b82f6" />
+            <Lock color="#3b82f6" size={18} />
             <h3 className="vault-modal-title">
               {step === 'UNLOCK'
                 ? `Unlock to ${actionLabel}`
@@ -706,13 +807,14 @@ export default function DocumentVaultLockModal({
           </button>
         </div>
 
-        {/* =======================================================
-            1. FIRST-TIME SETUP: CHOOSE PIN OR PATTERN
-            ======================================================= */}
+        {userKey && userKey !== 'anonymous_session' && (
+          <span className="vault-account-chip">Account: {userKey}</span>
+        )}
+
         {step === 'SETUP_CHOICE' && (
           <>
             <p className="vault-sub-text">
-              உங்க Documents-ல இருக்குற Photo, Video, Files-ஐ பாதுகாக்க முதல்ல <strong>PIN</strong> அல்லது <strong>Pattern</strong> செட் பண்ணுங்க:
+              இந்த ஈமெயில் ஐடிக்கு முதல்ல <strong>PIN</strong> அல்லது <strong>Pattern</strong> செட் பண்ணுங்க:
             </p>
 
             <div className="vault-choice-grid">
@@ -725,7 +827,7 @@ export default function DocumentVaultLockModal({
                   setStep('SETUP_PIN');
                 }}
               >
-                <KeyRound size={28} color="#3b82f6" />
+                <KeyRound color="#3b82f6" size={28} />
                 <span className="vault-choice-label">PIN</span>
                 <span className="vault-choice-desc">4 to 6 Digit Number</span>
               </button>
@@ -739,7 +841,7 @@ export default function DocumentVaultLockModal({
                   setStep('SETUP_PATTERN');
                 }}
               >
-                <Grid size={28} color="#3b82f6" />
+                <Grid color="#3b82f6" size={28} />
                 <span className="vault-choice-label">Pattern</span>
                 <span className="vault-choice-desc">Draw 3x3 Dot Lock</span>
               </button>
@@ -747,15 +849,12 @@ export default function DocumentVaultLockModal({
           </>
         )}
 
-        {/* =======================================================
-            2A. SETUP PIN
-            ======================================================= */}
         {step === 'SETUP_PIN' && (
           <>
-            <p className="vault-sub-text">Set a 4 to 6 digit numeric PIN for all your documents:</p>
+            <p className="vault-sub-text">Set a 4 to 6 digit numeric PIN for your account:</p>
 
             <div className="vault-field">
-              <label className="vault-label">Enter New PIN (4–6 digits)</label>
+              <label className="vault-label">Enter New PIN (4-6 digits)</label>
               <input
                 type="password"
                 inputMode="numeric"
@@ -813,36 +912,11 @@ export default function DocumentVaultLockModal({
           </>
         )}
 
-        {/* =======================================================
-            2B. SETUP PATTERN
-            ======================================================= */}
         {step === 'SETUP_PATTERN' && (
           <>
             <PatternPad
-              hintText={
-                !firstPattern
-                  ? 'Step 1: Draw your new Pattern (min 4 dots)'
-                  : 'Step 2: Draw the same Pattern again to confirm'
-              }
-              onComplete={(dots) => {
-                if (dots.length < 4) {
-                  setErrorMsg('Connect at least 4 dots!');
-                  return;
-                }
-                const encoded = dots.join('-');
-                if (!firstPattern) {
-                  setFirstPattern(encoded);
-                  setErrorMsg('');
-                } else if (firstPattern !== encoded) {
-                  setErrorMsg('Pattern did not match! Draw again.');
-                  setFirstPattern('');
-                  setConfirmedPattern('');
-                } else {
-                  setConfirmedPattern(encoded);
-                  setErrorMsg('');
-                  setStep('SETUP_QUESTIONS');
-                }
-              }}
+              hintText={patternSetupHint}
+              onComplete={handlePatternSetupComplete}
             />
 
             {errorMsg && <p className="vault-error">{errorMsg}</p>}
@@ -857,14 +931,10 @@ export default function DocumentVaultLockModal({
           </>
         )}
 
-        {/* =======================================================
-            3. SETUP 3 SECURITY QUESTIONS (FOR FORGOT PASSWORD)
-            ======================================================= */}
         {step === 'SETUP_QUESTIONS' && (
-          <form onSubmit={handleCompleteSetup} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <form onSubmit={handleCompleteSetup} className="vault-questions-form">
             <p className="vault-sub-text">
-              <ShieldCheck size={15} color="#3b82f6" style={{ verticalAlign: 'middle', marginRight: 5 }} />
-              பாஸ்வேர்ட் மறந்துட்டா ரீசெட் பண்றதுக்கு இந்த 3 கேள்விகளுக்கு பதில் கொடுங்க:
+              <ShieldCheck color="#3b82f6" size={15} /> பாஸ்வேர்ட் மறந்துட்டா ரீசெட் பண்றதுக்கு இந்த 3 கேள்விகளுக்கு பதில் கொடுங்க:
             </p>
 
             {DEFAULT_QUESTIONS.map((qText, idx) => (
@@ -896,9 +966,6 @@ export default function DocumentVaultLockModal({
           </form>
         )}
 
-        {/* =======================================================
-            4. UNLOCK SCREEN (PIN OR PATTERN)
-            ======================================================= */}
         {step === 'UNLOCK' && (
           <>
             <p className="vault-sub-text">
@@ -913,7 +980,7 @@ export default function DocumentVaultLockModal({
                   e.preventDefault();
                   verifySecret(pinInput);
                 }}
-                style={{ display: 'flex', flexDirection: 'column', gap: 12 }}
+                className="vault-questions-form"
               >
                 <input
                   type="password"
@@ -942,7 +1009,7 @@ export default function DocumentVaultLockModal({
                 <PatternPad
                   disabled={submitting}
                   hintText="Draw your saved Pattern"
-                  onComplete={(dots) => verifySecret(dots.join('-'))}
+                  onComplete={handlePatternUnlockComplete}
                 />
                 {errorMsg && <p className="vault-error">{errorMsg}</p>}
               </>
@@ -963,11 +1030,8 @@ export default function DocumentVaultLockModal({
           </>
         )}
 
-        {/* =======================================================
-            5. FORGOT PASSWORD -> SECURITY QUESTIONS -> RESET
-            ======================================================= */}
         {step === 'FORGOT_QUESTIONS' && (
-          <form onSubmit={handleForgotResetSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+          <form onSubmit={handleForgotResetSubmit} className="vault-questions-form">
             <p className="vault-sub-text">
               நீங்க முதல்ல செட் பண்ண Security Questions-க்கு சரியான பதில் கொடுத்தா, புதுசா PIN / Pattern செட் பண்ணிக்கலாம்:
             </p>
