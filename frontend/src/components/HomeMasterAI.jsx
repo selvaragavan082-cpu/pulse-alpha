@@ -9,14 +9,6 @@ import {
   Trash2,
   ChevronDown,
   ChevronUp,
-  HelpCircle,
-  ExternalLink,
-  FolderOpen,
-  HeartPulse,
-  Moon,
-  CheckSquare,
-  Briefcase,
-  CalendarDays,
 } from 'lucide-react';
 import { useLifeData } from '../context/LifeDataContext';
 import { useLanguage } from '../context/LanguageContext';
@@ -39,67 +31,130 @@ function getTodayYMD() {
   ).padStart(2, '0')}`;
 }
 
-const QUICK_PROMPTS = [
-  'இன்னைக்கு எனக்கு என்ன வேலை / ஈவென்ட் இருக்கு?',
-  'என்னோட Documents எப்போ Expiry ஆகுது?',
-  'Document எப்படி சேவ் பண்றது? Tutorial சொல்லு',
-  'இந்த App முழுசா எப்படி யூஸ் பண்றது?',
-];
+const UI_COPY_BY_LANG = {
+  en: {
+    subtitle: 'Connected to all modules • Ask anything or request a step-by-step tutorial',
+    welcome:
+      'Hello! I am your PulseAlpha Master AI. Ask me anything about your Calendar, Documents, Expiry Dates, To-Do tasks, Career, Health, Sleep, or ask for an app tutorial. (You can also ask me to reply in Tanglish, Tenglish, Hinglish, or any language!)',
+    placeholder: 'Ask about any date, document, task, or app tutorial...',
+    thinking: 'Checking your app data and preparing your answer...',
+    clear: 'Clear',
+    hide: 'Hide',
+    open: 'Open AI',
+    askBtn: 'Ask AI',
+    micBtn: 'Mic',
+    listening: 'Listening...',
+  },
+  ta: {
+    subtitle: 'அனைத்து மாடியூல்களும் இணைக்கப்பட்டுள்ளன • எது வேணாலும் கேளுங்கள் அல்லது Tutorial கேளுங்கள்',
+    welcome:
+      'வணக்கம்! நான் உங்கள் PulseAlpha Master AI. Calendar தேதிகள், Documents, Expiry Dates, To-Do வேலைகள், Career, Health, Sleep அல்லது App Tutorial பற்றி எது வேண்டுமானாலும் கேளுங்கள்!',
+    placeholder: 'எந்த தேதியில் என்ன இருக்கு, Document எங்க, அல்லது Tutorial கேளுங்கள்...',
+    thinking: 'உங்கள் App டேட்டாவைச் சரிபார்த்து பதில் தயாரிக்கிறது...',
+    clear: 'Clear',
+    hide: 'Hide',
+    open: 'Open AI',
+    askBtn: 'Ask AI',
+    micBtn: 'Mic',
+    listening: 'கேட்கிறது...',
+  },
+  hi: {
+    subtitle: 'सभी मॉड्यूल जुड़े हुए हैं • कुछ भी पूछें या ऐप ट्यूटोरियल मांगें',
+    welcome:
+      'नमस्ते! मैं आपका PulseAlpha Master AI हूँ। अपने Calendar, Documents, Expiry Dates, To-Do, Career, Health, Sleep या ऐप ट्यूटोरियल के बारे में कुछ भी पूछें!',
+    placeholder: 'किसी भी तारीख, दस्तावेज़, कार्य या ट्यूटोरियल के बारे में पूछें...',
+    thinking: 'आपके ऐप डेटा की जाँच की जा रही है...',
+    clear: 'Clear',
+    hide: 'Hide',
+    open: 'Open AI',
+    askBtn: 'Ask AI',
+    micBtn: 'Mic',
+    listening: 'सुन रहा है...',
+  },
+  te: {
+    subtitle: 'అన్ని మాడ్యూల్స్ కనెక్ట్ అయ్యాయి • ఏదైనా అడగండి లేదా యాప్ ట్యుటోరియల్ అడగండి',
+    welcome:
+      'నమస్కారం! నేను మీ PulseAlpha Master AI. మీ Calendar తేదీలు, Documents, Expiry Dates, To-Do పనులు, Career, Health, Sleep లేదా యాప్ ట్యుటోరియల్ గురించి ఏదైనా అడగండి!',
+    placeholder: 'ఏదైనా తేదీ, డాక్యుమెంట్, పని లేదా ట్యుటోరియల్ గురించి అడగండి...',
+    thinking: 'మీ యాప్ డేటాను పరిశీలించి సమాధానం సిద్ధం చేస్తోంది...',
+    clear: 'Clear',
+    hide: 'Hide',
+    open: 'Open AI',
+    askBtn: 'Ask AI',
+    micBtn: 'Mic',
+    listening: 'వింటోంది...',
+  },
+  ml: {
+    subtitle: 'എല്ലാ മൊഡ്യൂളുകളും ബന്ധിപ്പിച്ചിരിക്കുന്നു • എന്തും ചോദിക്കൂ അല്ലെങ്കിൽ ട്യൂട്ടോറിയൽ ചോദിക്കൂ',
+    welcome:
+      'നമസ്കാരം! ഞാൻ നിങ്ങളുടെ PulseAlpha Master AI. നിങ്ങളുടെ Calendar തീയതികൾ, Documents, Expiry Dates, To-Do, Career, Health, Sleep അല്ലെങ്കിൽ ആപ്പ് ട്യൂട്ടോറിയൽ എന്നിവയെക്കുറിച്ച് എന്തും ചോദിക്കൂ!',
+    placeholder: 'ഏതെങ്കിലും തീയതി, ഡോക്യുമെന്റ്, ടാസ്ക് അല്ലെങ്കിൽ ട്യൂട്ടോറിയൽ ചോദിക്കൂ...',
+    thinking: 'നിങ്ങളുടെ ആപ്പ് ഡാറ്റ പരിശോധിക്കുന്നു...',
+    clear: 'Clear',
+    hide: 'Hide',
+    open: 'Open AI',
+    askBtn: 'Ask AI',
+    micBtn: 'Mic',
+    listening: 'കേൾക്കുന്നു...',
+  },
+  kn: {
+    subtitle: 'ಎಲ್ಲಾ ಮಾಡ್ಯೂಲ್‌ಗಳು ಸಂಪರ್ಕಗೊಂಡಿವೆ • ಏನನ್ನಾದರೂ ಕೇಳಿ ಅಥವಾ ಟ್ಯುಟೋರಿಯಲ್ ಕೇಳಿ',
+    welcome:
+      'ನಮಸ್ಕಾರ! ನಾನು ನಿಮ್ಮ PulseAlpha Master AI. ನಿಮ್ಮ Calendar ದಿನಾಂಕಗಳು, Documents, Expiry Dates, To-Do, Career, Health, Sleep ಅಥವಾ ಆಪ್ ಟ್ಯುಟೋರಿಯಲ್ ಬಗ್ಗೆ ಏನನ್ನಾದರೂ ಕೇಳಿ!',
+    placeholder: 'ಯಾವುದೇ ದಿನಾಂಕ, ಡಾಕ್ಯುಮೆಂಟ್, ಕೆಲಸ ಅಥವಾ ಟ್ಯುಟೋರಿಯಲ್ ಬಗ್ಗೆ ಕೇಳಿ...',
+    thinking: 'ನಿಮ್ಮ ಆಪ್ ಡೇಟಾವನ್ನು ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ...',
+    clear: 'Clear',
+    hide: 'Hide',
+    open: 'Open AI',
+    askBtn: 'Ask AI',
+    micBtn: 'Mic',
+    listening: 'ಕೇಳುತ್ತಿದೆ...',
+  },
+};
 
-const MODULE_SHORTCUTS = [
-  { key: 'documents', label: 'Documents', icon: FolderOpen },
-  { key: 'dates', label: 'Dates', icon: CalendarDays },
-  { key: 'todo', label: 'To-Do', icon: CheckSquare },
-  { key: 'health', label: 'Health AI', icon: HeartPulse },
-  { key: 'career', label: 'Career', icon: Briefcase },
-  { key: 'sleep', label: 'Sleep', icon: Moon },
-];
+const DEFAULT_MIC_BY_LANG = {
+  en: 'en-IN',
+  ta: 'ta-IN',
+  hi: 'hi-IN',
+  te: 'te-IN',
+  ml: 'ml-IN',
+  kn: 'kn-IN',
+};
 
-function detectTargetModule(text = '') {
-  const t = text.toLowerCase();
-  if (/(document|doc|pdf|passport|license|aadhaar|pan|file|டாக்குமெண்ட்|பத்திரம்)/.test(t)) {
-    return { key: 'documents', label: 'Open Documents' };
-  }
-  if (/(health|diet|food|alarm|fever|headache|ஹெல்த்|உடம்பு|அலாரம்)/.test(t)) {
-    return { key: 'health', label: 'Open Health & Diet AI' };
-  }
-  if (/(sleep|bedtime|wake|nap|தூக்கம்|தூங்க)/.test(t)) {
-    return { key: 'sleep', label: 'Open Sleep Control' };
-  }
-  if (/(todo|to-do|task|work|வேலை|டாஸ்க்)/.test(t)) {
-    return { key: 'todo', label: 'Open To-Do' };
-  }
-  if (/(career|job|internship|resume|skill|கரியர்|வேலைவாய்ப்பு)/.test(t)) {
-    return { key: 'career', label: 'Open Career' };
-  }
-  if (/(important date|birthday|anniversary|முக்கிய நாள்|பிறந்தநாள்)/.test(t)) {
-    return { key: 'dates', label: 'Open Important Dates' };
-  }
-  return null;
-}
-
-export default function HomeMasterAI({ onNavigate }) {
+export default function HomeMasterAI() {
   const lifeData = useLifeData() || {};
   const { language, preferredLang } = useLanguage() || {};
-  const activeLang = language || preferredLang || 'en';
+  const activeLang = String(language || preferredLang || 'en').toLowerCase();
+  const uiCopy = UI_COPY_BY_LANG[activeLang] || UI_COPY_BY_LANG.en;
 
   const [isOpen, setIsOpen] = useState(true);
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [listening, setListening] = useState(false);
-  const [micLang, setMicLang] = useState('en-IN');
+  const [micLang, setMicLang] = useState(() => DEFAULT_MIC_BY_LANG[activeLang] || 'en-IN');
 
   const [messages, setMessages] = useState([
     {
       id: 'welcome-msg',
       role: 'ai',
-      text: 'வணக்கம்! நான் உங்க PulseAlpha Master AI. Calendar தேதிகள், Documents, To-Do, Career, Health, Sleep பத்தி எது வேணாலும் கேளுங்க — இல்லன்னா எந்த மாடியூலை வேணாலும் இங்க இருந்தே ஓப்பன் பண்ணுங்க!',
-      actionModule: null,
+      text: uiCopy.welcome,
     },
   ]);
 
   const recognitionRef = useRef(null);
   const chatEndRef = useRef(null);
+
+  // Sync welcome message & default mic language whenever the user changes App Language
+  useEffect(() => {
+    const nextCopy = UI_COPY_BY_LANG[activeLang] || UI_COPY_BY_LANG.en;
+    setMicLang(DEFAULT_MIC_BY_LANG[activeLang] || 'en-IN');
+    setMessages((prev) => {
+      if (prev.length === 1 && prev[0].id === 'welcome-msg') {
+        return [{ id: 'welcome-msg', role: 'ai', text: nextCopy.welcome }];
+      }
+      return prev;
+    });
+  }, [activeLang]);
 
   useEffect(() => {
     if (chatEndRef.current) {
@@ -139,12 +194,6 @@ export default function HomeMasterAI({ onNavigate }) {
   const sendQuestion = async (overrideText) => {
     const cleanText = String(overrideText ?? input).trim();
     if (!cleanText || loading) return;
-
-    const matchedModule = detectTargetModule(cleanText);
-    const wantsDirectOpen =
-      onNavigate &&
-      matchedModule &&
-      /(open|go to|show|navigate|திற|ஓப்பன்|காட்டு|போ)/.test(cleanText.toLowerCase());
 
     const userMsg = {
       id: `u-${Date.now()}`,
@@ -191,22 +240,16 @@ export default function HomeMasterAI({ onNavigate }) {
         {
           id: `ai-${Date.now()}`,
           role: 'ai',
-          text: data.reply || 'பதில் கிடைக்கவில்லை. மீண்டும் முயற்சிக்கவும்.',
-          actionModule: matchedModule,
+          text: data.reply || 'No response received. Please try again.',
         },
       ]);
-
-      if (wantsDirectOpen) {
-        setTimeout(() => onNavigate(matchedModule.key), 900);
-      }
     } catch (err) {
       setMessages((prev) => [
         ...prev,
         {
           id: `err-${Date.now()}`,
           role: 'ai',
-          text: `சிறிய பிழை: ${err.message || 'Server connect ஆகல. கொஞ்சம் கழித்து ட்ரை பண்ணுங்க.'}`,
-          actionModule: matchedModule,
+          text: `Error: ${err.message || 'Unable to connect to server. Please try again.'}`,
         },
       ]);
     } finally {
@@ -279,7 +322,7 @@ export default function HomeMasterAI({ onNavigate }) {
           box-sizing: border-box;
           display: flex;
           flex-direction: column;
-          gap: 11px;
+          gap: 12px;
         }
 
         .home-ai-header {
@@ -341,65 +384,6 @@ export default function HomeMasterAI({ onNavigate }) {
           cursor: pointer;
         }
 
-        .home-ai-modules-bar {
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          flex-wrap: wrap;
-          padding-bottom: 4px;
-          border-bottom: 1px solid var(--border-subtle, rgba(148, 163, 184, 0.2));
-        }
-
-        .home-ai-module-label {
-          font-size: 11.5px;
-          font-weight: 700;
-          opacity: 0.75;
-          margin-right: 2px;
-        }
-
-        .home-ai-module-btn {
-          padding: 5px 10px;
-          border-radius: 8px;
-          border: 1px solid rgba(16, 185, 129, 0.4);
-          background: rgba(16, 185, 129, 0.12);
-          color: #10b981;
-          font-size: 11.5px;
-          font-weight: 700;
-          display: inline-flex;
-          align-items: center;
-          gap: 5px;
-          cursor: pointer;
-        }
-
-        .home-ai-module-btn:hover {
-          background: rgba(16, 185, 129, 0.22);
-        }
-
-        .home-ai-chips {
-          display: flex;
-          align-items: center;
-          gap: 6px;
-          flex-wrap: wrap;
-        }
-
-        .home-ai-chip {
-          padding: 5px 10px;
-          border-radius: 999px;
-          border: 1px solid rgba(59, 130, 246, 0.38);
-          background: rgba(59, 130, 246, 0.1);
-          color: #3b82f6;
-          font-size: 11.5px;
-          font-weight: 700;
-          cursor: pointer;
-          display: inline-flex;
-          align-items: center;
-          gap: 4px;
-        }
-
-        .home-ai-chip:hover {
-          background: rgba(59, 130, 246, 0.2);
-        }
-
         .home-ai-messages {
           max-height: 240px;
           overflow-y: auto;
@@ -444,16 +428,13 @@ export default function HomeMasterAI({ onNavigate }) {
         }
 
         .home-ai-bubble {
-          max-width: 84%;
+          max-width: 85%;
           padding: 9px 12px;
           border-radius: 12px;
           font-size: 13px;
           line-height: 1.5;
           white-space: pre-line;
           word-break: break-word;
-          display: flex;
-          flex-direction: column;
-          gap: 7px;
         }
 
         .home-ai-bubble.ai {
@@ -464,21 +445,6 @@ export default function HomeMasterAI({ onNavigate }) {
         .home-ai-bubble.user {
           background: #2563eb;
           color: #ffffff;
-        }
-
-        .home-ai-jump-btn {
-          align-self: flex-start;
-          padding: 5px 10px;
-          border-radius: 8px;
-          border: 1px solid rgba(59, 130, 246, 0.45);
-          background: rgba(59, 130, 246, 0.16);
-          color: #3b82f6;
-          font-size: 11.5px;
-          font-weight: 700;
-          display: inline-flex;
-          align-items: center;
-          gap: 5px;
-          cursor: pointer;
         }
 
         .home-ai-form {
@@ -567,9 +533,7 @@ export default function HomeMasterAI({ onNavigate }) {
           </div>
           <div>
             <h3 className="home-ai-title">PulseAlpha Master AI Assistant</h3>
-            <p className="home-ai-sub">
-              All Modules Connected • Ask Anything • Open Any Module • App Tutorial
-            </p>
+            <p className="home-ai-sub">{uiCopy.subtitle}</p>
           </div>
         </div>
 
@@ -578,11 +542,11 @@ export default function HomeMasterAI({ onNavigate }) {
             <button
               type="button"
               className="home-ai-icon-btn"
-              onClick={() => setMessages((prev) => [prev[0]])}
+              onClick={() => setMessages([{ id: 'welcome-msg', role: 'ai', text: uiCopy.welcome }])}
               title="Clear Chat"
             >
               <Trash2 size={13} />
-              <span>Clear</span>
+              <span>{uiCopy.clear}</span>
             </button>
           )}
 
@@ -592,69 +556,20 @@ export default function HomeMasterAI({ onNavigate }) {
             onClick={() => setIsOpen((v) => !v)}
           >
             {isOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
-            <span>{isOpen ? 'Hide' : 'Open AI'}</span>
+            <span>{isOpen ? uiCopy.hide : uiCopy.open}</span>
           </button>
         </div>
       </div>
 
       {isOpen && (
         <>
-          {/* Direct Module Explorer inside AI */}
-          {onNavigate && (
-            <div className="home-ai-modules-bar">
-              <span className="home-ai-module-label">Explore Modules:</span>
-              {MODULE_SHORTCUTS.map((mod) => {
-                const IconComp = mod.icon;
-                return (
-                  <button
-                    key={mod.key}
-                    type="button"
-                    className="home-ai-module-btn"
-                    onClick={() => onNavigate(mod.key)}
-                  >
-                    <IconComp size={13} />
-                    <span>{mod.label}</span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          {/* Quick Suggestion Chips */}
-          <div className="home-ai-chips">
-            {QUICK_PROMPTS.map((q, idx) => (
-              <button
-                key={idx}
-                type="button"
-                className="home-ai-chip"
-                onClick={() => sendQuestion(q)}
-              >
-                <HelpCircle size={12} />
-                <span>{q}</span>
-              </button>
-            ))}
-          </div>
-
-          {/* Chat Messages */}
           <div className="home-ai-messages">
             {messages.map((m) => (
               <div key={m.id} className={`home-ai-msg-row ${m.role}`}>
                 <div className={`home-ai-avatar ${m.role}`}>
                   {m.role === 'ai' ? <Bot size={15} /> : <User size={15} />}
                 </div>
-                <div className={`home-ai-bubble ${m.role}`}>
-                  <span>{m.text}</span>
-                  {m.role === 'ai' && m.actionModule && onNavigate && (
-                    <button
-                      type="button"
-                      className="home-ai-jump-btn"
-                      onClick={() => onNavigate(m.actionModule.key)}
-                    >
-                      <ExternalLink size={12} />
-                      <span>{m.actionModule.label}</span>
-                    </button>
-                  )}
-                </div>
+                <div className={`home-ai-bubble ${m.role}`}>{m.text}</div>
               </div>
             ))}
 
@@ -663,15 +578,12 @@ export default function HomeMasterAI({ onNavigate }) {
                 <div className="home-ai-avatar ai">
                   <Bot size={15} />
                 </div>
-                <div className="home-ai-bubble ai">
-                  உங்க App டேட்டாவைச் சரிபார்த்து பதில் தயாரிக்கிறது...
-                </div>
+                <div className="home-ai-bubble ai">{uiCopy.thinking}</div>
               </div>
             )}
             <div ref={chatEndRef} />
           </div>
 
-          {/* Input + Voice Mic + Ask Button */}
           <form
             className="home-ai-form"
             onSubmit={(e) => {
@@ -684,17 +596,21 @@ export default function HomeMasterAI({ onNavigate }) {
               className="home-ai-input"
               value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="எந்த தேதியில என்ன இருக்கு, Document எங்க, இல்ல Tutorial எது வேணாலும் கேளுங்க..."
+              placeholder={uiCopy.placeholder}
             />
 
             <select
               className="home-ai-lang-select"
               value={micLang}
               onChange={(e) => setMicLang(e.target.value)}
-              title="Voice Language"
+              title="Voice Mic Language"
             >
-              <option value="en-IN">Tanglish/EN</option>
+              <option value="en-IN">English / Mixed</option>
               <option value="ta-IN">தமிழ்</option>
+              <option value="te-IN">తెలుగు</option>
+              <option value="hi-IN">हिन्दी</option>
+              <option value="ml-IN">മലയാളം</option>
+              <option value="kn-IN">ಕನ್ನಡ</option>
             </select>
 
             <button
@@ -703,7 +619,7 @@ export default function HomeMasterAI({ onNavigate }) {
               onClick={toggleVoiceMic}
             >
               {listening ? <MicOff size={15} /> : <Mic size={15} />}
-              <span>{listening ? 'Listening...' : 'Mic'}</span>
+              <span>{listening ? uiCopy.listening : uiCopy.micBtn}</span>
             </button>
 
             <button
@@ -712,7 +628,7 @@ export default function HomeMasterAI({ onNavigate }) {
               disabled={!input.trim() || loading}
             >
               <Send size={14} />
-              <span>Ask AI</span>
+              <span>{uiCopy.askBtn}</span>
             </button>
           </form>
         </>
