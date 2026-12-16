@@ -15,9 +15,12 @@ import {
   AlertCircle,
   Lock,
   ShieldCheck,
+  Sparkles,
+  Loader2,
 } from 'lucide-react';
 import { useLifeData } from '../context/LifeDataContext';
 import { useLanguage } from '../context/LanguageContext';
+import { getStatusLight } from '../utils/dateHelpers';
 import DocumentVaultLockModal, {
   LOCAL_VAULT_LOCK_KEY,
 } from '../components/DocumentVaultLockModal';
@@ -28,15 +31,17 @@ const DOC_TEXT = {
   en: {
     back: 'Back',
     pageTitle: 'Cloud Documents & Media',
-    pageSub: 'Upload photos, videos & documents — protected with PIN / Pattern lock across devices',
-    titleLabel: 'Title / Document Name',
-    titlePlaceholder: 'e.g., Passport, College ID, Trip Video, Notes PDF...',
-    fileLabel: 'Choose Photo, Video, or Document (Max 50MB)',
+    pageSub: 'Auto-detects Document Name & Expiry Date • Synced to Cloud with PIN / Pattern Lock',
+    titleLabel: 'Title / Document Name (Auto-Detected)',
+    titlePlaceholder: 'e.g., Passport, Driving License, College ID, Notes PDF...',
+    fileLabel: 'Choose Photo, Video, or Document (Auto-Scans Name & Expiry Date)',
     pickFileBtn: 'Select Photo / Video / File',
     changeFileBtn: 'Change File',
-    expiryLabel: 'Expiry / Reminder Date (Optional)',
-    notesLabel: 'Notes (Optional)',
-    notesPlaceholder: 'Add any details or description...',
+    scanningText: 'Scanning document for Name & Expiry Date...',
+    autoDetectedBadge: 'Auto-filled from document',
+    expiryLabel: 'Expiry / Reminder Date (Auto-Detected)',
+    notesLabel: 'Notes / ID Details (Optional)',
+    notesPlaceholder: 'Auto-extracted ID number or extra details...',
     uploadBtn: 'Upload & Save to Cloud',
     uploadingBtn: 'Uploading to Cloud...',
     searchPlaceholder: 'Search uploaded photos, videos, documents...',
@@ -57,15 +62,17 @@ const DOC_TEXT = {
   },
   ta: {
     back: 'பின்செல்',
-    pageTitle: 'டாக்குமெண்ட்ஸ் & மீடியா (Cloud)',
-    pageSub: 'போட்டோ, வீடியோ & டாக்குமெண்ட் அப்லோட் பண்ணுங்க — PIN / Pattern லாக் பாதுகாப்புடன்',
-    titleLabel: 'பெயர் / தலைப்பு',
-    titlePlaceholder: 'உதா: Passport, ID Card, Video, Notes PDF...',
-    fileLabel: 'போட்டோ, வீடியோ அல்லது டாக்குமெண்ட் தேர்ந்தெடுங்க (Max 50MB)',
+    pageTitle: 'டாக்குமெண்ட்ஸ் & மீடியா (Cloud + Auto-Scan)',
+    pageSub: 'டாக்குமெண்ட் பெயர் & Expiry Date தானாக எடுத்துக்கொள்ளும் • PIN / Pattern லாக் பாதுகாப்புடன்',
+    titleLabel: 'டாக்குமெண்ட் பெயர் (தானாக எடுக்கும்)',
+    titlePlaceholder: 'உதா: Passport, Driving License, ID Card, Notes PDF...',
+    fileLabel: 'போட்டோ, வீடியோ அல்லது டாக்குமெண்ட் தேர்ந்தெடுங்க (பெயர் & Expiry Date தானாக ஸ்கேன் ஆகும்)',
     pickFileBtn: 'Photo / Video / File தேர்வு செய்',
     changeFileBtn: 'ஃபைல் மாற்று',
-    expiryLabel: 'காலாவதி தேதி (விருப்பப்பட்டால்)',
-    notesLabel: 'குறிப்புகள் (விருப்பப்பட்டால்)',
+    scanningText: 'டாக்குமெண்ட் பெயர் & Expiry Date ஸ்கேன் ஆகிறது...',
+    autoDetectedBadge: 'டாக்குமெண்டிலிருந்து தானாக எடுக்கப்பட்டது',
+    expiryLabel: 'காலாவதி தேதி / Expiry Date (தானாக எடுக்கும்)',
+    notesLabel: 'குறிப்புகள் / ID விவரம் (விருப்பப்பட்டால்)',
     notesPlaceholder: 'கூடுதல் விவரம்...',
     uploadBtn: 'Cloud-ல் அப்லோட் & சேமி',
     uploadingBtn: 'Cloud-ல் அப்லோட் ஆகிறது...',
@@ -88,13 +95,15 @@ const DOC_TEXT = {
   hi: {
     back: 'वापस',
     pageTitle: 'क्लाउड दस्तावेज़ और मीडिया',
-    pageSub: 'फ़ोटो, वीडियो और दस्तावेज़ अपलोड करें — PIN / Pattern लॉक के साथ सुरक्षित',
-    titleLabel: 'शीर्षक / दस्तावेज़ का नाम',
-    titlePlaceholder: 'जैसे: पासपोर्ट, आईडी कार्ड, वीडियो, PDF...',
-    fileLabel: 'फ़ोटो, वीडियो या दस्तावेज़ चुनें (अधिकतम 50MB)',
+    pageSub: 'दस्तावेज़ का नाम और समाप्ति तिथि अपने आप स्कैन करें • PIN / Pattern लॉक के साथ सुरक्षित',
+    titleLabel: 'दस्तावेज़ का नाम (ऑटो-स्कैन)',
+    titlePlaceholder: 'जैसे: पासपोर्ट, ड्राइविंग लाइसेंस, आईडी कार्ड, PDF...',
+    fileLabel: 'फ़ोटो, वीडियो या दस्तावेज़ चुनें (नाम और Expiry Date अपने आप स्कैन होगा)',
     pickFileBtn: 'फ़ोटो / वीडियो / फ़ाइल चुनें',
     changeFileBtn: 'फ़ाइल बदलें',
-    expiryLabel: 'समाप्ति तिथि (वैकल्पिक)',
+    scanningText: 'दस्तावेज़ से नाम और समाप्ति तिथि स्कैन हो रही है...',
+    autoDetectedBadge: 'दस्तावेज़ से अपने आप भरा गया',
+    expiryLabel: 'समाप्ति तिथि / Expiry Date (ऑटो-स्कैन)',
     notesLabel: 'नोट्स (वैकल्पिक)',
     notesPlaceholder: 'विवरण लिखें...',
     uploadBtn: 'क्लाउड में अपलोड और सेव करें',
@@ -155,6 +164,68 @@ function formatBytes(bytes) {
   return `${(num / (1024 * 1024)).toFixed(1)} MB`;
 }
 
+function inferTitleFromTextOrName(rawText = '', fileName = '') {
+  const combined = `${rawText} ${fileName}`.toLowerCase();
+  const knownDocs = [
+    { keys: ['passport'], label: 'Passport' },
+    { keys: ['driving', 'licence', 'license', 'dl no'], label: 'Driving License' },
+    { keys: ['aadhaar', 'aadhar', 'uidai'], label: 'Aadhaar Card' },
+    { keys: ['permanent account', 'income tax', 'pan card'], label: 'PAN Card' },
+    { keys: ['voter', 'election commission'], label: 'Voter ID Card' },
+    { keys: ['registration certificate', 'rc book', 'chassis'], label: 'Vehicle RC Book' },
+    { keys: ['insurance', 'policy'], label: 'Insurance Policy' },
+    { keys: ['college', 'student id', 'university', 'identity card'], label: 'ID Card' },
+    { keys: ['marksheet', 'mark sheet', 'grade card', 'semester'], label: 'Marksheet' },
+    { keys: ['certificate', 'internship', 'completion'], label: 'Certificate' },
+    { keys: ['electricity', 'eb bill', 'tneb'], label: 'Electricity Bill' },
+    { keys: ['warranty', 'invoice', 'tax invoice', 'receipt'], label: 'Invoice / Warranty' },
+  ];
+
+  for (const item of knownDocs) {
+    if (item.keys.some((k) => combined.includes(k))) {
+      return item.label;
+    }
+  }
+
+  return fileName ? fileName.replace(/\.[^/.]+$/, '').replace(/[_-]+/g, ' ').trim() : '';
+}
+
+function getExpiryBadgeInfo(expiryDateStr) {
+  if (!expiryDateStr) return null;
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const parts = String(expiryDateStr).split('-').map(Number);
+  if (parts.length !== 3) return null;
+
+  const target = new Date(parts[0], parts[1] - 1, parts[2]);
+  if (Number.isNaN(target.getTime())) return null;
+
+  const diffDays = Math.ceil((target - today) / (1000 * 60 * 60 * 24));
+  const lightStatus =
+    typeof getStatusLight === 'function' ? getStatusLight(expiryDateStr) : null;
+
+  if (diffDays < 0 || lightStatus === 'red') {
+    return {
+      tone: 'expired',
+      label: `Expired ${Math.abs(diffDays)}d ago (${expiryDateStr})`,
+    };
+  }
+  if (diffDays <= 30 || lightStatus === 'yellow') {
+    return {
+      tone: 'soon',
+      label:
+        diffDays === 0
+          ? `Expires Today (${expiryDateStr})`
+          : `Expires in ${diffDays}d (${expiryDateStr})`,
+    };
+  }
+  return {
+    tone: 'valid',
+    label: `Valid • ${diffDays}d left (${expiryDateStr})`,
+  };
+}
+
 export default function Documents({ onBack }) {
   const { documents, addDocument, deleteDocument } = useLifeData();
   const { language, preferredLang } = useLanguage();
@@ -164,6 +235,9 @@ export default function Documents({ onBack }) {
   const [expiryDate, setExpiryDate] = useState('');
   const [notes, setNotes] = useState('');
   const [selectedFile, setSelectedFile] = useState(null);
+  const [scanningOcr, setScanningOcr] = useState(false);
+  const [autoDetectedInfo, setAutoDetectedInfo] = useState('');
+
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [uploadError, setUploadError] = useState('');
@@ -183,13 +257,12 @@ export default function Documents({ onBack }) {
       return { hasLock: false };
     }
   });
-  const [pendingAction, setPendingAction] = useState(null); // { type: 'VIEW' | 'DOWNLOAD' | 'DELETE', item }
+  const [pendingAction, setPendingAction] = useState(null);
 
   const activeLang = language || preferredLang || 'en';
   const copy = DOC_TEXT[activeLang] || DOC_TEXT.en;
   const backendOrigin = getBackendOrigin();
 
-  // Sync Lock Status from MongoDB Cloud on Load
   useEffect(() => {
     const fetchCloudLock = async () => {
       try {
@@ -228,15 +301,111 @@ export default function Documents({ onBack }) {
     setBrokenIds((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
   };
 
+  const autoScanDocumentMetadata = async (file) => {
+    setScanningOcr(true);
+    setAutoDetectedInfo('');
+
+    let detectedTitle = '';
+    let detectedDate = '';
+    let detectedNotes = '';
+
+    // 1. Try existing frontend ocrDateExtractor.js first
+    try {
+      const ocrMod = await import('../utils/ocrDateExtractor');
+      const extractorFn =
+        ocrMod.default ||
+        ocrMod.extractDocumentInfo ||
+        ocrMod.extractDocumentDetails ||
+        ocrMod.extractExpiryDate ||
+        ocrMod.scanDocument ||
+        Object.values(ocrMod).find((fn) => typeof fn === 'function');
+
+      if (typeof extractorFn === 'function') {
+        const localResult = await extractorFn(file);
+        if (typeof localResult === 'string') {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(localResult.trim())) {
+            detectedDate = localResult.trim();
+          } else {
+            detectedTitle = inferTitleFromTextOrName(localResult, file.name);
+          }
+        } else if (localResult && typeof localResult === 'object') {
+          detectedTitle =
+            localResult.title ||
+            localResult.documentName ||
+            localResult.docName ||
+            localResult.name ||
+            localResult.type ||
+            '';
+          detectedDate =
+            localResult.expiryDate ||
+            localResult.date ||
+            localResult.expiry ||
+            '';
+          if (!detectedTitle && (localResult.text || localResult.rawText)) {
+            detectedTitle = inferTitleFromTextOrName(
+              localResult.text || localResult.rawText,
+              file.name
+            );
+          }
+        }
+      }
+    } catch {
+      // Proceed to backend smart OCR
+    }
+
+    // 2. Call backend AI OCR scanner for image or PDF
+    const isScannable =
+      file.type.startsWith('image/') || file.type === 'application/pdf';
+    if (isScannable && (!detectedTitle || !detectedDate)) {
+      try {
+        const fd = new FormData();
+        fd.append('file', file);
+        const token =
+          localStorage.getItem('token') ||
+          localStorage.getItem('authToken') ||
+          localStorage.getItem('pulse_token');
+
+        const res = await fetch(`${backendOrigin}/api/files/scan-ocr`, {
+          method: 'POST',
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+          body: fd,
+        });
+
+        if (res.ok) {
+          const aiData = await res.json();
+          if (!detectedTitle && aiData.title) detectedTitle = aiData.title;
+          if (!detectedDate && aiData.expiryDate) detectedDate = aiData.expiryDate;
+          if (aiData.notes) detectedNotes = aiData.notes;
+        }
+      } catch {
+        // Fallback to filename inference
+      }
+    }
+
+    if (!detectedTitle) {
+      detectedTitle = inferTitleFromTextOrName('', file.name);
+    }
+
+    if (detectedTitle) setTitle(detectedTitle);
+    if (detectedDate) setExpiryDate(detectedDate);
+    if (detectedNotes && !notes.trim()) setNotes(detectedNotes);
+
+    const foundParts = [];
+    if (detectedTitle) foundParts.push(`Name: ${detectedTitle}`);
+    if (detectedDate) foundParts.push(`Expiry: ${detectedDate}`);
+    if (foundParts.length > 0) {
+      setAutoDetectedInfo(`${copy.autoDetectedBadge} (${foundParts.join(' • ')})`);
+    }
+
+    setScanningOcr(false);
+  };
+
   const handleFileChange = (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
     setUploadError('');
     setSelectedFile(file);
-    if (!title.trim()) {
-      const nameWithoutExt = file.name.replace(/\.[^/.]+$/, '');
-      setTitle(nameWithoutExt);
-    }
+    autoScanDocumentMetadata(file);
   };
 
   const uploadFileToCloud = (file) =>
@@ -287,7 +456,7 @@ export default function Documents({ onBack }) {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    if (uploading) return;
+    if (uploading || scanningOcr) return;
 
     const cleanTitle = title.trim() || (selectedFile ? selectedFile.name : '');
     if (!cleanTitle && !selectedFile) return;
@@ -329,6 +498,7 @@ export default function Documents({ onBack }) {
       setExpiryDate('');
       setNotes('');
       setSelectedFile(null);
+      setAutoDetectedInfo('');
       setUploadProgress(0);
       if (fileInputRef.current) fileInputRef.current.value = '';
     } catch (err) {
@@ -385,7 +555,6 @@ export default function Documents({ onBack }) {
     await deleteDocument(item.id);
   };
 
-  // Require PIN or Pattern before View, Download, or Delete
   const requestProtectedAction = (type, item) => {
     setPendingAction({ type, item });
   };
@@ -409,11 +578,13 @@ export default function Documents({ onBack }) {
       const rawUrl = doc.fileUrl || doc.photoUrl || '';
       const resolvedUrl = resolveCloudUrl(rawUrl);
       const category = getFileCategory(doc.mimeType, doc.fileName || doc.title, rawUrl);
+      const expiryBadge = getExpiryBadgeInfo(doc.expiryDate);
       return {
         ...doc,
         rawUrl,
         resolvedUrl,
         category,
+        expiryBadge,
       };
     });
   }, [documents]);
@@ -583,6 +754,32 @@ export default function Documents({ onBack }) {
           font-size: 12.5px;
           font-weight: 700;
           white-space: nowrap;
+        }
+
+        .docs-ocr-banner {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          padding: 8px 12px;
+          border-radius: 10px;
+          background: rgba(59, 130, 246, 0.14);
+          border: 1px solid rgba(59, 130, 246, 0.35);
+          color: #3b82f6;
+          font-size: 12.5px;
+          font-weight: 700;
+        }
+
+        .docs-ocr-success {
+          display: inline-flex;
+          align-items: center;
+          gap: 7px;
+          padding: 8px 12px;
+          border-radius: 10px;
+          background: rgba(22, 163, 74, 0.14);
+          border: 1px solid rgba(22, 163, 74, 0.35);
+          color: #16a34a;
+          font-size: 12.5px;
+          font-weight: 700;
         }
 
         .docs-progress-wrap {
@@ -782,7 +979,7 @@ export default function Documents({ onBack }) {
           flex-wrap: wrap;
           gap: 6px;
           font-size: 11.5px;
-          opacity: 0.85;
+          opacity: 0.9;
         }
 
         .doc-cloud-synced-text {
@@ -791,6 +988,35 @@ export default function Documents({ onBack }) {
           gap: 3px;
           color: #16a34a;
           font-weight: 600;
+        }
+
+        .doc-expiry-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 5px;
+          padding: 3px 9px;
+          border-radius: 999px;
+          font-size: 11.5px;
+          font-weight: 700;
+          align-self: flex-start;
+        }
+
+        .doc-expiry-pill.valid {
+          background: rgba(22, 163, 74, 0.16);
+          color: #16a34a;
+          border: 1px solid rgba(22, 163, 74, 0.35);
+        }
+
+        .doc-expiry-pill.soon {
+          background: rgba(234, 88, 12, 0.16);
+          color: #ea580c;
+          border: 1px solid rgba(234, 88, 12, 0.35);
+        }
+
+        .doc-expiry-pill.expired {
+          background: rgba(239, 68, 68, 0.16);
+          color: #ef4444;
+          border: 1px solid rgba(239, 68, 68, 0.35);
         }
 
         .doc-card-notes {
@@ -867,7 +1093,6 @@ export default function Documents({ onBack }) {
           flex-shrink: 0;
         }
 
-        /* Full File Preview Modal */
         .doc-preview-backdrop {
           position: fixed;
           inset: 0;
@@ -941,6 +1166,15 @@ export default function Documents({ onBack }) {
           background: #ffffff;
         }
 
+        .spin-icon {
+          animation: spin360 1s linear infinite;
+        }
+
+        @keyframes spin360 {
+          from { transform: rotate(0deg); }
+          to { transform: rotate(360deg); }
+        }
+
         @media (max-width: 640px) {
           .docs-form-grid {
             grid-template-columns: 1fr;
@@ -972,30 +1206,32 @@ export default function Documents({ onBack }) {
         </div>
 
         <span className="docs-lock-status-pill">
-          {lockConfig?.hasLock ? <ShieldCheck size={14} /> : <Lock size={14} />}
+          {lockConfig && lockConfig.hasLock ? <ShieldCheck size={14} /> : <Lock size={14} />}
           <span>
-            {lockConfig?.hasLock
+            {lockConfig && lockConfig.hasLock
               ? `${copy.lockActiveBadge} (${lockConfig.lockType})`
               : copy.lockNotSetBadge}
           </span>
         </span>
       </div>
 
-      {/* Cloud Upload Form */}
+      {/* Cloud Upload + Auto OCR Form */}
       <form className="docs-upload-card" onSubmit={handleSubmit}>
         <div className="docs-field full-span">
           <label className="docs-label">{copy.fileLabel}</label>
           <div
             className="docs-file-dropzone"
-            onClick={() => fileInputRef.current?.click()}
+            onClick={() => fileInputRef.current && fileInputRef.current.click()}
             role="button"
             tabIndex={0}
             onKeyDown={(e) => {
-              if (e.key === 'Enter') fileInputRef.current?.click();
+              if (e.key === 'Enter' && fileInputRef.current) {
+                fileInputRef.current.click();
+              }
             }}
           >
             <div className="docs-file-info">
-              <Upload size={20} color="#3b82f6" />
+              <Upload color="#3b82f6" size={20} />
               <div>
                 <div className="docs-file-name">
                   {selectedFile ? selectedFile.name : copy.pickFileBtn}
@@ -1021,6 +1257,21 @@ export default function Documents({ onBack }) {
             />
           </div>
         </div>
+
+        {/* Auto OCR Scanning / Detection Status */}
+        {scanningOcr && (
+          <div className="docs-ocr-banner">
+            <Loader2 className="spin-icon" size={15} />
+            <span>{copy.scanningText}</span>
+          </div>
+        )}
+
+        {!scanningOcr && autoDetectedInfo && (
+          <div className="docs-ocr-success">
+            <Sparkles size={15} />
+            <span>{autoDetectedInfo}</span>
+          </div>
+        )}
 
         <div className="docs-form-grid">
           <div className="docs-field">
@@ -1071,7 +1322,7 @@ export default function Documents({ onBack }) {
         <button
           type="submit"
           className="docs-submit-btn"
-          disabled={uploading || (!title.trim() && !selectedFile)}
+          disabled={uploading || scanningOcr || (!title.trim() && !selectedFile)}
         >
           <Upload size={16} />
           <span>
@@ -1116,7 +1367,7 @@ export default function Documents({ onBack }) {
         </div>
 
         <div className="docs-search-wrap">
-          <Search size={15} opacity={0.7} />
+          <Search opacity={0.7} size={15} />
           <input
             type="text"
             className="docs-search-input"
@@ -1127,7 +1378,7 @@ export default function Documents({ onBack }) {
         </div>
       </div>
 
-      {/* Cloud Saved Items List (Protected by PIN / Pattern Lock) */}
+      {/* Cloud Saved Items List (Protected by PIN / Pattern Lock + Expiry Status Light) */}
       {filteredDocs.length === 0 ? (
         <p style={{ textAlign: 'center', opacity: 0.75, padding: '28px 12px' }}>
           {copy.emptyMsg}
@@ -1169,19 +1420,19 @@ export default function Documents({ onBack }) {
                       </>
                     ) : isBroken ? (
                       <div className="doc-missing-fallback">
-                        <AlertCircle size={28} color="#f59e0b" />
+                        <AlertCircle color="#f59e0b" size={28} />
                         <span>{copy.missingBadge}</span>
                       </div>
                     ) : item.category === 'VIDEO' ? (
                       <>
-                        <Film size={40} color="#a855f7" />
+                        <Film color="#a855f7" size={40} />
                         <span style={{ fontSize: 11.5, color: '#cbd5e1', fontWeight: 600 }}>
                           Protected Video
                         </span>
                       </>
                     ) : (
                       <>
-                        <FileText size={40} color="#38bdf8" />
+                        <FileText color="#38bdf8" size={40} />
                         <span style={{ fontSize: 11.5, color: '#cbd5e1', fontWeight: 600 }}>
                           Protected Document
                         </span>
@@ -1191,6 +1442,13 @@ export default function Documents({ onBack }) {
 
                   <div className="doc-card-body">
                     <h3 className="doc-card-title">{item.title}</h3>
+
+                    {item.expiryBadge && (
+                      <span className={`doc-expiry-pill ${item.expiryBadge.tone}`}>
+                        <Calendar size={12} />
+                        <span>{item.expiryBadge.label}</span>
+                      </span>
+                    )}
 
                     <div className="doc-card-meta">
                       {hasFile && !isBroken ? (
@@ -1205,13 +1463,6 @@ export default function Documents({ onBack }) {
                       ) : null}
 
                       {item.fileSize > 0 && <span>• {formatBytes(item.fileSize)}</span>}
-
-                      {item.expiryDate && (
-                        <span style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                          <Calendar size={12} />
-                          <span>{item.expiryDate}</span>
-                        </span>
-                      )}
                     </div>
 
                     {item.notes && <p className="doc-card-notes">{item.notes}</p>}
@@ -1264,7 +1515,7 @@ export default function Documents({ onBack }) {
       {/* PIN / Pattern Setup, Unlock & Forgot Password Modal */}
       <DocumentVaultLockModal
         isOpen={Boolean(pendingAction)}
-        actionType={pendingAction?.type || 'VIEW'}
+        actionType={pendingAction ? pendingAction.type : 'VIEW'}
         backendOrigin={backendOrigin}
         lockConfig={lockConfig}
         onLockUpdated={(updated) => setLockConfig(updated)}
@@ -1313,7 +1564,7 @@ export default function Documents({ onBack }) {
             <div className="doc-preview-body">
               {brokenIds[previewItem.id] ? (
                 <div className="doc-missing-fallback">
-                  <AlertCircle size={40} color="#f59e0b" />
+                  <AlertCircle color="#f59e0b" size={40} />
                   <p style={{ margin: 0, fontSize: 14 }}>{copy.missingBadge}</p>
                 </div>
               ) : previewItem.category === 'PHOTO' ? (

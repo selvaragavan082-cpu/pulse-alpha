@@ -52,10 +52,107 @@ function resolveOwnerKey(req) {
 }
 
 // =========================================================
-// A. DOCUMENT VAULT LOCK ROUTES (PIN / PATTERN + QUESTIONS)
+// A. AUTO DOCUMENT TITLE & EXPIRY DATE SCANNER (OCR + AI)
 // =========================================================
 
-// 1. Get Lock Status & Security Questions (without exposing secret)
+router.post('/scan-ocr', upload.single('file'), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ message: 'No file provided for scan' });
+    }
+
+    const apiKey = process.env.GEMINI_API_KEY;
+    const mimeType = req.file.mimetype || '';
+    const isSupported =
+      mimeType.startsWith('image/') || mimeType === 'application/pdf';
+
+    if (!apiKey || !isSupported || req.file.size > 12 * 1024 * 1024) {
+      return res.json({ title: '', expiryDate: '', notes: '' });
+    }
+
+    const base64Data = req.file.buffer.toString('base64');
+    const models = ['gemini-2.5-flash', 'gemini-3-flash-preview', 'gemini-2.5-flash-lite'];
+
+    const prompt = `Inspect this document or ID card image/PDF and extract:
+1. "title": Clear document name/type (e.g., "Driving License", "Passport", "PAN Card", "Aadhaar Card", "Vehicle Insurance", "College ID Card", "Electricity Bill", "Certificate", etc.).
+2. "expiryDate": Expiry date or valid-until/due date in strict "YYYY-MM-DD" format. If no expiry date exists on the document, return "".
+3. "notes": Very short key detail if visible (like Document/Policy/ID number), else "".
+
+Return ONLY valid JSON:
+{"title": "", "expiryDate": "", "notes": ""}`;
+
+    for (const model of models) {
+      try {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(
+          apiKey
+        )}`;
+
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [
+              {
+                role: 'user',
+                parts: [
+                  { text: prompt },
+                  {
+                    inlineData: {
+                      mimeType,
+                      data: base64Data,
+                    },
+                  },
+                ],
+              },
+            ],
+            generationConfig: {
+              temperature: 0.1,
+              maxOutputTokens: 512,
+              responseMimeType: 'application/json',
+            },
+          }),
+        });
+
+        if (!response.ok) continue;
+        const data = await response.json();
+        const rawText =
+          data?.candidates?.[0]?.content?.parts
+            ?.map((p) => p.text || '')
+            .join('')
+            .trim() || '';
+
+        if (!rawText) continue;
+        const cleaned = rawText
+          .replace(/^```json\s*/i, '')
+          .replace(/^```\s*/i, '')
+          .replace(/```\s*$/i, '')
+          .trim();
+        const parsed = JSON.parse(cleaned);
+        const validDate = /^\d{4}-\d{2}-\d{2}$/.test(String(parsed.expiryDate || '').trim())
+          ? String(parsed.expiryDate).trim()
+          : '';
+
+        return res.json({
+          title: String(parsed.title || '').trim(),
+          expiryDate: validDate,
+          notes: String(parsed.notes || '').trim(),
+        });
+      } catch {
+        // Try next model
+      }
+    }
+
+    return res.json({ title: '', expiryDate: '', notes: '' });
+  } catch (err) {
+    console.error('OCR scan error:', err.message);
+    return res.json({ title: '', expiryDate: '', notes: '' });
+  }
+});
+
+// =========================================================
+// B. DOCUMENT VAULT LOCK ROUTES (PIN / PATTERN + QUESTIONS)
+// =========================================================
+
 router.get('/lock', async (req, res) => {
   try {
     const ownerKey = resolveOwnerKey(req);
@@ -76,7 +173,6 @@ router.get('/lock', async (req, res) => {
   }
 });
 
-// 2. Set or Reset PIN / Pattern + Security Questions
 router.post('/lock/setup', async (req, res) => {
   try {
     const ownerKey = resolveOwnerKey(req);
@@ -131,7 +227,6 @@ router.post('/lock/setup', async (req, res) => {
   }
 });
 
-// 3. Verify PIN / Pattern before View, Download, or Delete
 router.post('/lock/verify', async (req, res) => {
   try {
     const ownerKey = resolveOwnerKey(req);
@@ -160,7 +255,6 @@ router.post('/lock/verify', async (req, res) => {
   }
 });
 
-// 4. Forgot Password -> Verify Security Questions & Clear Lock to Reset
 router.post('/lock/forgot-reset', async (req, res) => {
   try {
     const ownerKey = resolveOwnerKey(req);
@@ -196,7 +290,7 @@ router.post('/lock/forgot-reset', async (req, res) => {
 });
 
 // =========================================================
-// B. CLOUD FILE UPLOAD, STREAM & DOWNLOAD ROUTES (GRIDFS)
+// C. CLOUD FILE UPLOAD, STREAM & DOWNLOAD ROUTES (GRIDFS)
 // =========================================================
 
 router.post('/upload', upload.single('file'), async (req, res) => {
