@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useRef } from 'react';
+import React, { useState, useMemo, useRef, useEffect } from 'react';
 import {
   ArrowLeft,
   Upload,
@@ -13,18 +13,22 @@ import {
   CloudCheck,
   ExternalLink,
   AlertCircle,
+  Lock,
+  ShieldCheck,
 } from 'lucide-react';
 import { useLifeData } from '../context/LifeDataContext';
 import { useLanguage } from '../context/LanguageContext';
+import DocumentVaultLockModal, {
+  LOCAL_VAULT_LOCK_KEY,
+} from '../components/DocumentVaultLockModal';
 
-// உங்க LifeDataContext.jsx / api.js-ல இருக்குற Render Backend URL-ஐ இங்க போடுங்க (கடைசியில /api இல்லாம):
-const RENDER_BACKEND_URL = '';
+const RENDER_BACKEND_URL = 'https://pulse-alpha-z67o.onrender.com';
 
 const DOC_TEXT = {
   en: {
     back: 'Back',
     pageTitle: 'Cloud Documents & Media',
-    pageSub: 'Upload photos, videos & documents — access, view & download on any device',
+    pageSub: 'Upload photos, videos & documents — protected with PIN / Pattern lock across devices',
     titleLabel: 'Title / Document Name',
     titlePlaceholder: 'e.g., Passport, College ID, Trip Video, Notes PDF...',
     fileLabel: 'Choose Photo, Video, or Document (Max 50MB)',
@@ -48,11 +52,13 @@ const DOC_TEXT = {
     missingBadge: 'Old / Missing File — Re-upload',
     emptyMsg: 'No files uploaded yet. Upload a photo, video, or document above!',
     openNewTab: 'Open in New Tab',
+    lockActiveBadge: 'Vault Lock Active',
+    lockNotSetBadge: 'Set Lock on First View/Download',
   },
   ta: {
     back: 'பின்செல்',
     pageTitle: 'டாக்குமெண்ட்ஸ் & மீடியா (Cloud)',
-    pageSub: 'போட்டோ, வீடியோ & டாக்குமெண்ட் அப்லோட் பண்ணுங்க — எந்த டிவைஸ்லயும் View & Download பண்ணலாம்',
+    pageSub: 'போட்டோ, வீடியோ & டாக்குமெண்ட் அப்லோட் பண்ணுங்க — PIN / Pattern லாக் பாதுகாப்புடன்',
     titleLabel: 'பெயர் / தலைப்பு',
     titlePlaceholder: 'உதா: Passport, ID Card, Video, Notes PDF...',
     fileLabel: 'போட்டோ, வீடியோ அல்லது டாக்குமெண்ட் தேர்ந்தெடுங்க (Max 50MB)',
@@ -76,11 +82,13 @@ const DOC_TEXT = {
     missingBadge: 'பழைய ஃபைல் — மீண்டும் அப்லோட் செய்',
     emptyMsg: 'இன்னும் எதுவும் அப்லோட் பண்ணல. மேல போட்டோ, வீடியோ அல்லது டாக்குமெண்ட் அப்லோட் பண்ணுங்க!',
     openNewTab: 'புதிய டேப்பில் திற',
+    lockActiveBadge: 'PIN / Pattern Lock ON',
+    lockNotSetBadge: 'முதல் View/Download-ல் லாக் செட் ஆகும்',
   },
   hi: {
     back: 'वापस',
     pageTitle: 'क्लाउड दस्तावेज़ और मीडिया',
-    pageSub: 'फ़ोटो, वीडियो और दस्तावेज़ अपलोड करें — किसी भी डिवाइस पर देखें और डाउनलोड करें',
+    pageSub: 'फ़ोटो, वीडियो और दस्तावेज़ अपलोड करें — PIN / Pattern लॉक के साथ सुरक्षित',
     titleLabel: 'शीर्षक / दस्तावेज़ का नाम',
     titlePlaceholder: 'जैसे: पासपोर्ट, आईडी कार्ड, वीडियो, PDF...',
     fileLabel: 'फ़ोटो, वीडियो या दस्तावेज़ चुनें (अधिकतम 50MB)',
@@ -104,6 +112,8 @@ const DOC_TEXT = {
     missingBadge: 'पुरानी फ़ाइल — फिर से अपलोड करें',
     emptyMsg: 'अभी तक कोई फ़ाइल अपलोड नहीं की गई है।',
     openNewTab: 'नए टैब में खोलें',
+    lockActiveBadge: 'PIN / Pattern Lock ON',
+    lockNotSetBadge: 'पहले View/Download पर लॉक सेट करें',
   },
 };
 
@@ -164,8 +174,55 @@ export default function Documents({ onBack }) {
   const [brokenIds, setBrokenIds] = useState({});
   const [downloadingId, setDownloadingId] = useState(null);
 
+  // Document Vault Lock States (PIN / Pattern + Security Questions)
+  const [lockConfig, setLockConfig] = useState(() => {
+    try {
+      const saved = localStorage.getItem(LOCAL_VAULT_LOCK_KEY);
+      return saved ? JSON.parse(saved) : { hasLock: false };
+    } catch {
+      return { hasLock: false };
+    }
+  });
+  const [pendingAction, setPendingAction] = useState(null); // { type: 'VIEW' | 'DOWNLOAD' | 'DELETE', item }
+
   const activeLang = language || preferredLang || 'en';
   const copy = DOC_TEXT[activeLang] || DOC_TEXT.en;
+  const backendOrigin = getBackendOrigin();
+
+  // Sync Lock Status from MongoDB Cloud on Load
+  useEffect(() => {
+    const fetchCloudLock = async () => {
+      try {
+        const token =
+          localStorage.getItem('token') ||
+          localStorage.getItem('authToken') ||
+          localStorage.getItem('pulse_token');
+
+        const res = await fetch(`${backendOrigin}/api/files/lock`, {
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        if (!res.ok) return;
+        const data = await res.json();
+        setLockConfig((prev) => {
+          const merged = {
+            ...prev,
+            hasLock: Boolean(data.hasLock),
+            lockType: data.lockType || prev.lockType,
+            questions: data.questions || prev.questions,
+          };
+          try {
+            localStorage.setItem(LOCAL_VAULT_LOCK_KEY, JSON.stringify(merged));
+          } catch {
+            // Ignore
+          }
+          return merged;
+        });
+      } catch {
+        // Keep local lock config if offline
+      }
+    };
+    fetchCloudLock();
+  }, [backendOrigin]);
 
   const markBroken = (id) => {
     setBrokenIds((prev) => (prev[id] ? prev : { ...prev, [id]: true }));
@@ -188,7 +245,7 @@ export default function Documents({ onBack }) {
       formData.append('file', file);
 
       const xhr = new XMLHttpRequest();
-      const uploadEndpoint = `${getBackendOrigin()}/api/files/upload`;
+      const uploadEndpoint = `${backendOrigin}/api/files/upload`;
 
       xhr.open('POST', uploadEndpoint, true);
 
@@ -217,7 +274,7 @@ export default function Documents({ onBack }) {
             }
             resolve(parsed);
           } catch {
-            reject(new Error('Backend URL mismatch — check RENDER_BACKEND_URL'));
+            reject(new Error('Server response error'));
           }
         } else {
           reject(new Error(`Upload failed (${xhr.status})`));
@@ -281,8 +338,7 @@ export default function Documents({ onBack }) {
     }
   };
 
-  // Real Blob Download (Works across Vercel & Render without opening blank tabs)
-  const handleDownload = async (item) => {
+  const executeDownload = async (item) => {
     const rawUrl = item.fileUrl || item.photoUrl;
     if (!rawUrl || downloadingId === item.id) return;
 
@@ -318,15 +374,34 @@ export default function Documents({ onBack }) {
     }
   };
 
-  const handleDelete = async (item) => {
+  const executeDelete = async (item) => {
     const rawUrl = item.fileUrl || item.photoUrl || '';
     const match = rawUrl.match(/\/api\/files\/([a-fA-F0-9]{24})/);
     if (match?.[1]) {
-      fetch(`${getBackendOrigin()}/api/files/${match[1]}`, { method: 'DELETE' }).catch(
+      fetch(`${backendOrigin}/api/files/${match[1]}`, { method: 'DELETE' }).catch(
         () => {}
       );
     }
     await deleteDocument(item.id);
+  };
+
+  // Require PIN or Pattern before View, Download, or Delete
+  const requestProtectedAction = (type, item) => {
+    setPendingAction({ type, item });
+  };
+
+  const handleVaultUnlocked = () => {
+    if (!pendingAction) return;
+    const { type, item } = pendingAction;
+    setPendingAction(null);
+
+    if (type === 'VIEW') {
+      setPreviewItem(item);
+    } else if (type === 'DOWNLOAD') {
+      executeDownload(item);
+    } else if (type === 'DELETE') {
+      executeDelete(item);
+    }
   };
 
   const normalizedDocs = useMemo(() => {
@@ -405,7 +480,19 @@ export default function Documents({ onBack }) {
           opacity: 0.78;
         }
 
-        /* Upload Panel */
+        .docs-lock-status-pill {
+          display: inline-flex;
+          align-items: center;
+          gap: 6px;
+          padding: 7px 12px;
+          border-radius: 999px;
+          border: 1px solid rgba(59, 130, 246, 0.45);
+          background: rgba(59, 130, 246, 0.14);
+          color: #3b82f6;
+          font-size: 12px;
+          font-weight: 700;
+        }
+
         .docs-upload-card {
           padding: 16px;
           border-radius: 16px;
@@ -541,7 +628,6 @@ export default function Documents({ onBack }) {
           cursor: not-allowed;
         }
 
-        /* Filter & Search Row */
         .docs-toolbar {
           display: flex;
           align-items: center;
@@ -596,7 +682,6 @@ export default function Documents({ onBack }) {
           width: 100%;
         }
 
-        /* Saved Cloud Cards Grid */
         .docs-cards-grid {
           display: grid;
           grid-template-columns: repeat(auto-fill, minmax(275px, 1fr));
@@ -632,6 +717,22 @@ export default function Documents({ onBack }) {
           height: 100%;
           object-fit: cover;
           display: block;
+          filter: blur(7px) brightness(0.75);
+          transform: scale(1.06);
+        }
+
+        .doc-locked-overlay {
+          position: absolute;
+          inset: 0;
+          display: flex;
+          flex-direction: column;
+          align-items: center;
+          justify-content: center;
+          gap: 5px;
+          background: rgba(15, 23, 42, 0.45);
+          color: #f8fafc;
+          font-size: 12px;
+          font-weight: 700;
         }
 
         .doc-type-badge {
@@ -684,6 +785,14 @@ export default function Documents({ onBack }) {
           opacity: 0.85;
         }
 
+        .doc-cloud-synced-text {
+          display: inline-flex;
+          align-items: center;
+          gap: 3px;
+          color: #16a34a;
+          font-weight: 600;
+        }
+
         .doc-card-notes {
           margin: 2px 0 0 0;
           font-size: 12.5px;
@@ -691,7 +800,6 @@ export default function Documents({ onBack }) {
           line-height: 1.35;
         }
 
-        /* View + Download + Delete Buttons Bar */
         .doc-card-actions {
           display: flex;
           align-items: center;
@@ -759,7 +867,7 @@ export default function Documents({ onBack }) {
           flex-shrink: 0;
         }
 
-        /* In-App Full File Preview Modal */
+        /* Full File Preview Modal */
         .doc-preview-backdrop {
           position: fixed;
           inset: 0;
@@ -862,6 +970,15 @@ export default function Documents({ onBack }) {
             <p className="docs-sub">{copy.pageSub}</p>
           </div>
         </div>
+
+        <span className="docs-lock-status-pill">
+          {lockConfig?.hasLock ? <ShieldCheck size={14} /> : <Lock size={14} />}
+          <span>
+            {lockConfig?.hasLock
+              ? `${copy.lockActiveBadge} (${lockConfig.lockType})`
+              : copy.lockNotSetBadge}
+          </span>
+        </span>
       </div>
 
       {/* Cloud Upload Form */}
@@ -1010,7 +1127,7 @@ export default function Documents({ onBack }) {
         </div>
       </div>
 
-      {/* Cloud Saved Items List */}
+      {/* Cloud Saved Items List (Protected by PIN / Pattern Lock) */}
       {filteredDocs.length === 0 ? (
         <p style={{ textAlign: 'center', opacity: 0.75, padding: '28px 12px' }}>
           {copy.emptyMsg}
@@ -1026,7 +1143,7 @@ export default function Documents({ onBack }) {
                 <div>
                   <div
                     className="doc-thumb-box"
-                    onClick={() => hasFile && setPreviewItem(item)}
+                    onClick={() => hasFile && requestProtectedAction('VIEW', item)}
                   >
                     <span className="doc-type-badge">
                       {item.category === 'PHOTO'
@@ -1037,22 +1154,38 @@ export default function Documents({ onBack }) {
                     </span>
 
                     {item.category === 'PHOTO' && hasFile && !isBroken ? (
-                      <img
-                        src={item.resolvedUrl}
-                        alt=""
-                        className="doc-thumb-img"
-                        loading="lazy"
-                        onError={() => markBroken(item.id)}
-                      />
+                      <>
+                        <img
+                          src={item.resolvedUrl}
+                          alt=""
+                          className="doc-thumb-img"
+                          loading="lazy"
+                          onError={() => markBroken(item.id)}
+                        />
+                        <div className="doc-locked-overlay">
+                          <Lock size={22} />
+                          <span>Protected • Tap View</span>
+                        </div>
+                      </>
                     ) : isBroken ? (
                       <div className="doc-missing-fallback">
                         <AlertCircle size={28} color="#f59e0b" />
                         <span>{copy.missingBadge}</span>
                       </div>
                     ) : item.category === 'VIDEO' ? (
-                      <Film size={44} color="#a855f7" />
+                      <>
+                        <Film size={40} color="#a855f7" />
+                        <span style={{ fontSize: 11.5, color: '#cbd5e1', fontWeight: 600 }}>
+                          Protected Video
+                        </span>
+                      </>
                     ) : (
-                      <FileText size={44} color="#38bdf8" />
+                      <>
+                        <FileText size={40} color="#38bdf8" />
+                        <span style={{ fontSize: 11.5, color: '#cbd5e1', fontWeight: 600 }}>
+                          Protected Document
+                        </span>
+                      </>
                     )}
                   </div>
 
@@ -1061,15 +1194,7 @@ export default function Documents({ onBack }) {
 
                     <div className="doc-card-meta">
                       {hasFile && !isBroken ? (
-                        <span
-                          style={{
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: 3,
-                            color: '#16a34a',
-                            fontWeight: 600,
-                          }}
-                        >
+                        <span className="doc-cloud-synced-text">
                           <CloudCheck size={13} />
                           <span>{copy.cloudBadge}</span>
                         </span>
@@ -1093,14 +1218,14 @@ export default function Documents({ onBack }) {
                   </div>
                 </div>
 
-                {/* View, Download & Delete Buttons */}
+                {/* Protected View, Download & Delete Buttons */}
                 <div className="doc-card-actions">
                   {hasFile && (
                     <>
                       <button
                         type="button"
                         className="doc-btn-view"
-                        onClick={() => setPreviewItem(item)}
+                        onClick={() => requestProtectedAction('VIEW', item)}
                       >
                         <Eye size={15} />
                         <span>{copy.viewBtn}</span>
@@ -1110,7 +1235,7 @@ export default function Documents({ onBack }) {
                         type="button"
                         className="doc-btn-download"
                         disabled={downloadingId === item.id}
-                        onClick={() => handleDownload(item)}
+                        onClick={() => requestProtectedAction('DOWNLOAD', item)}
                       >
                         <Download size={15} />
                         <span>
@@ -1123,7 +1248,7 @@ export default function Documents({ onBack }) {
                   <button
                     type="button"
                     className="doc-btn-delete"
-                    onClick={() => handleDelete(item)}
+                    onClick={() => requestProtectedAction('DELETE', item)}
                     title={copy.deleteTitle}
                     aria-label={copy.deleteTitle}
                   >
@@ -1136,7 +1261,18 @@ export default function Documents({ onBack }) {
         </div>
       )}
 
-      {/* Full In-App Preview Modal */}
+      {/* PIN / Pattern Setup, Unlock & Forgot Password Modal */}
+      <DocumentVaultLockModal
+        isOpen={Boolean(pendingAction)}
+        actionType={pendingAction?.type || 'VIEW'}
+        backendOrigin={backendOrigin}
+        lockConfig={lockConfig}
+        onLockUpdated={(updated) => setLockConfig(updated)}
+        onUnlocked={handleVaultUnlocked}
+        onClose={() => setPendingAction(null)}
+      />
+
+      {/* Full In-App Preview Modal (Shown only after PIN/Pattern unlock) */}
       {previewItem && (
         <div className="doc-preview-backdrop" onClick={() => setPreviewItem(null)}>
           <div className="doc-preview-modal" onClick={(e) => e.stopPropagation()}>
@@ -1146,7 +1282,7 @@ export default function Documents({ onBack }) {
                 <button
                   type="button"
                   className="doc-btn-download"
-                  onClick={() => handleDownload(previewItem)}
+                  onClick={() => executeDownload(previewItem)}
                 >
                   <Download size={14} />
                   <span>{copy.downloadBtn}</span>

@@ -1,11 +1,12 @@
 const express = require('express');
 const mongoose = require('mongoose');
 const multer = require('multer');
+const crypto = require('crypto');
 const { Readable } = require('stream');
+const DocumentLock = require('../models/DocumentLock');
 
 const router = express.Router();
 
-// Memory storage (up to 50MB per photo/video/document)
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: 50 * 1024 * 1024 },
@@ -20,7 +21,184 @@ function getGridFSBucket() {
   });
 }
 
-// 1. Upload Photo / Video / Document to MongoDB Cloud (GridFS)
+function hashSecret(raw) {
+  return crypto
+    .createHash('sha256')
+    .update(String(raw || '').trim().toLowerCase())
+    .digest('hex');
+}
+
+function resolveOwnerKey(req) {
+  if (req.user && (req.user._id || req.user.id || req.user.email)) {
+    return String(req.user._id || req.user.id || req.user.email);
+  }
+  const authHeader = req.headers.authorization || '';
+  if (authHeader.startsWith('Bearer ')) {
+    const token = authHeader.slice(7).trim();
+    const parts = token.split('.');
+    if (parts.length === 3) {
+      try {
+        const payload = JSON.parse(
+          Buffer.from(parts[1], 'base64').toString('utf8')
+        );
+        const id = payload.id || payload._id || payload.userId || payload.email;
+        if (id) return String(id);
+      } catch {
+        // Ignore malformed token payload
+      }
+    }
+  }
+  return 'default_pulse_user';
+}
+
+// =========================================================
+// A. DOCUMENT VAULT LOCK ROUTES (PIN / PATTERN + QUESTIONS)
+// =========================================================
+
+// 1. Get Lock Status & Security Questions (without exposing secret)
+router.get('/lock', async (req, res) => {
+  try {
+    const ownerKey = resolveOwnerKey(req);
+    const lockDoc = await DocumentLock.findOne({ ownerKey }).lean();
+
+    if (!lockDoc) {
+      return res.json({ hasLock: false });
+    }
+
+    return res.json({
+      hasLock: true,
+      lockType: lockDoc.lockType,
+      questions: (lockDoc.securityQuestions || []).map((q) => q.question),
+    });
+  } catch (err) {
+    console.error('Get lock status error:', err);
+    return res.status(500).json({ message: 'Failed to load lock status' });
+  }
+});
+
+// 2. Set or Reset PIN / Pattern + Security Questions
+router.post('/lock/setup', async (req, res) => {
+  try {
+    const ownerKey = resolveOwnerKey(req);
+    const { lockType, secret, securityQuestions } = req.body || {};
+
+    if (lockType !== 'PIN' && lockType !== 'PATTERN') {
+      return res.status(400).json({ message: 'Choose PIN or PATTERN' });
+    }
+
+    const cleanSecret = String(secret || '').trim();
+    if (lockType === 'PIN' && !/^\d{4,6}$/.test(cleanSecret)) {
+      return res.status(400).json({ message: 'PIN must be 4 to 6 digits' });
+    }
+    if (lockType === 'PATTERN' && cleanSecret.split('-').length < 4) {
+      return res.status(400).json({ message: 'Connect at least 4 dots in Pattern' });
+    }
+
+    if (!Array.isArray(securityQuestions) || securityQuestions.length < 2) {
+      return res.status(400).json({ message: 'Answer at least 2 security questions' });
+    }
+
+    const formattedQuestions = securityQuestions
+      .filter((item) => item && item.question && String(item.answer || '').trim())
+      .map((item) => ({
+        question: String(item.question).trim(),
+        answerHash: hashSecret(item.answer),
+      }));
+
+    if (formattedQuestions.length < 2) {
+      return res.status(400).json({ message: 'Please fill all security question answers' });
+    }
+
+    const saved = await DocumentLock.findOneAndUpdate(
+      { ownerKey },
+      {
+        ownerKey,
+        lockType,
+        secretHash: hashSecret(cleanSecret),
+        securityQuestions: formattedQuestions,
+      },
+      { upsert: true, new: true }
+    );
+
+    return res.json({
+      hasLock: true,
+      lockType: saved.lockType,
+      questions: saved.securityQuestions.map((q) => q.question),
+    });
+  } catch (err) {
+    console.error('Setup lock error:', err);
+    return res.status(500).json({ message: 'Failed to save document lock' });
+  }
+});
+
+// 3. Verify PIN / Pattern before View, Download, or Delete
+router.post('/lock/verify', async (req, res) => {
+  try {
+    const ownerKey = resolveOwnerKey(req);
+    const { secret } = req.body || {};
+
+    const lockDoc = await DocumentLock.findOne({ ownerKey }).lean();
+    if (!lockDoc) {
+      return res.json({ verified: true, hasLock: false });
+    }
+
+    const isMatch = hashSecret(secret) === lockDoc.secretHash;
+    if (!isMatch) {
+      return res.status(401).json({
+        verified: false,
+        message:
+          lockDoc.lockType === 'PIN'
+            ? 'Wrong PIN! Please try again.'
+            : 'Wrong Pattern! Please try again.',
+      });
+    }
+
+    return res.json({ verified: true });
+  } catch (err) {
+    console.error('Verify lock error:', err);
+    return res.status(500).json({ message: 'Verification failed' });
+  }
+});
+
+// 4. Forgot Password -> Verify Security Questions & Clear Lock to Reset
+router.post('/lock/forgot-reset', async (req, res) => {
+  try {
+    const ownerKey = resolveOwnerKey(req);
+    const { answers } = req.body || {};
+
+    const lockDoc = await DocumentLock.findOne({ ownerKey });
+    if (!lockDoc) {
+      return res.json({ reset: true });
+    }
+
+    if (!Array.isArray(answers) || answers.length < lockDoc.securityQuestions.length) {
+      return res.status(400).json({ message: 'Please answer all security questions' });
+    }
+
+    const allMatched = lockDoc.securityQuestions.every((sq, idx) => {
+      const userAns = answers[idx];
+      return hashSecret(userAns) === sq.answerHash;
+    });
+
+    if (!allMatched) {
+      return res.status(401).json({
+        reset: false,
+        message: 'Security answers do not match! Please check and try again.',
+      });
+    }
+
+    await DocumentLock.deleteOne({ ownerKey });
+    return res.json({ reset: true });
+  } catch (err) {
+    console.error('Forgot reset error:', err);
+    return res.status(500).json({ message: 'Failed to reset lock' });
+  }
+});
+
+// =========================================================
+// B. CLOUD FILE UPLOAD, STREAM & DOWNLOAD ROUTES (GRIDFS)
+// =========================================================
+
 router.post('/upload', upload.single('file'), async (req, res) => {
   try {
     if (!req.file) {
@@ -66,7 +244,6 @@ router.post('/upload', upload.single('file'), async (req, res) => {
   }
 });
 
-// 2. View (Inline / Video Stream) OR Download (?download=1)
 router.get('/:id', async (req, res) => {
   try {
     const { id } = req.params;
@@ -97,7 +274,6 @@ router.get('/:id', async (req, res) => {
       `${isDownload ? 'attachment' : 'inline'}; filename*=UTF-8''${safeEncodedName}`
     );
 
-    // Support Video Seeking / Partial Content Streaming
     const range = req.headers.range;
     if (range && !isDownload) {
       const parts = range.replace(/bytes=/, '').split('-');
@@ -132,7 +308,6 @@ router.get('/:id', async (req, res) => {
   }
 });
 
-// 3. Delete File from Cloud when Document is Deleted
 router.delete('/:id', async (req, res) => {
   try {
     const { id } = req.params;
